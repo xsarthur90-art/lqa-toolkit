@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "LQA five-layer review panel",
+    "description": "Opens a panel below the composer: paste a whole passage, pick the review layers, and send it to the current session for a whole-context LQA pass.",
+    "detail": "docs/DETAIL.md"
+  }
+}

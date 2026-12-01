@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>逻辑重音标注器 · 侦探台词 / VO 用</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2b3140;
+    --text:#e6e9ef; --muted:#8b93a5; --accent:#e0b25a; --accent2:#6fb3ff;
+    --crit:#ff6b6b; --major:#ffb454; --minor:#9ecbff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{padding:20px 24px 12px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#151922,#0f1115)}
+  header h1{margin:0;font-size:19px;letter-spacing:.5px}
+  header p{margin:6px 0 0;color:var(--muted);font-size:12.5px}
+  main{max-width:1180px;margin:0 auto;padding:18px 20px 60px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .card.wide{grid-column:1 / -1}
+  h2{font-size:14px;margin:0 0 10px;color:var(--accent);font-weight:600;letter-spacing:.3px}
+  textarea{width:100%;min-height:90px;background:#0c0e12;color:var(--text);border:1px solid var(--line);
+           border-radius:8px;padding:10px 12px;font:15px/1.6 Georgia,"Times New Roman",serif;resize:vertical}
+  textarea:focus{outline:none;border-color:var(--accent)}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;
+         padding:6px 12px;cursor:pointer;font-size:13px}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:#3a2f18;border-color:#7a5f2a;color:#ffd88a}
+  .muted{color:var(--muted);font-size:12px}
+  /* 标注行 */
+  #annot{font:19px/2.0 Georgia,"Times New Roman",serif;padding:10px 6px;word-break:break-word}
+  .w{border-radius:3px;padding:1px 1px}
+  .l2{font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;color:#ffd88a}
+  .l1{color:#e6e9ef}
+  .l0{color:#6d7587}
+  .p{color:#8b93a5}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--muted)}
+  .legend i{font-style:normal}
+  /* 表格 */
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:5px 7px;border-bottom:1px solid #232833;vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:11.5px;letter-spacing:.4px}
+  td.wd{font-family:Georgia,serif;font-size:14px;white-space:nowrap}
+  .tag{display:inline-block;font-size:11px;padding:0 5px;border-radius:3px;border:1px solid var(--line);color:var(--muted)}
+  .tag.lv2{color:#ffd88a;border-color:#7a5f2a;background:#3a2f18}
+  .tag.lv1{color:#c9d3e5;border-color:#3a4152;background:#232937}
+  .tag.lv0{color:#8b93a5}
+  /* 读法卡 */
+  .read{padding:7px 0;border-bottom:1px dashed #232833}
+  .read:last-child{border-bottom:none}
+  .read .s{font:16px/1.7 Georgia,serif}
+  .read .m{color:var(--muted);font-size:12px;margin-top:2px}
+  .note{background:#141821;border:1px solid #232833;border-left:3px solid var(--accent2);
+        border-radius:6px;padding:8px 12px;margin:8px 0;font-size:12.5px;color:#c3cbdb}
+  .note b{color:#dfe6f2}
+  ul{margin:6px 0 0 18px;padding:0;color:#c3cbdb;font-size:12.5px}
+  li{margin:3px 0}
+  code{background:#0c0e12;border:1px solid #232833;border-radius:4px;padding:0 4px;font-size:12px}
+  @media(max-width:860px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>逻辑重音标注器 <span class="muted" style="font-weight:400;font-size:12px">· 侦探台词 / VO 排练用</span></h1>
+  <p>粘一句英文 → 标出该重读哪个词、哪些词该弱读、语调怎么走。工具给的是候选，最终由语境和导演定。</p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>台词</h2>
+    <textarea id="inp" spellcheck="false" placeholder="The butler was in the library at nine."></textarea>
+    <div class="row">
+      <button class="primary" id="run">标注 (Ctrl+Enter)</button>
+      <button id="s1">侦探示例</button>
+      <button id="s2">否定示例</button>
+      <button id="s3">线索隐藏示例</button>
+    </div>
+    <div class="row muted">中文界面不影响检查内容；英文请按原台词输入，保留标点。</div>
+  </section>
+
+  <section class="card">
+    <h2>重音稿</h2>
+    <div id="annot"><span class="muted">还没有内容。点上面的示例试试。</span></div>
+    <div class="legend">
+      <i><b style="color:#ffd88a;text-decoration:underline">重读</b> 主重音（句子的信息焦点）</i>
+      <i>普通 次重读</i>
+      <i style="color:#6d7587">灰色 弱读</i>
+    </div>
+    <div class="row"><button id="copy">复制标注稿</button><span class="muted" id="msg"></span></div>
+  </section>
+
+  <section class="card wide">
+    <h2>逐词说明</h2>
+    <table>
+      <thead><tr><th>词</th><th>类型</th><th>重音</th><th>为什么</th><th>弱读 / 提示</th></tr></thead>
+      <tbody id="tbl"><tr><td colspan="5" class="muted">—</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="card wide">
+    <h2>一句话，重音一移，意思就变（VO 最容易吵起来的地方）</h2>
+    <div id="demos"></div>
+  </section>
+
+  <section class="card">
+    <h2>语调建议</h2>
+    <div id="tone"><span class="muted">—</span></div>
+  </section>
+
+  <section class="card">
+    <h2>英式要点（RP / 伦敦下层）</h2>
+    <ul>
+      <li><b>弱读要彻底</b>：and / of / to / for / was 这些词在 RP 里几乎吞掉；重读每个实词反而像外国口音。</li>
+      <li><b>句末降调更干脆</b>：RP 陈述句末尾降得比美式低、比美式快。</li>
+      <li><b>fall-rise（降升调）是英式利器</b>：句末先降后升，表示"话里有话 / 还有下文"。侦探提示线索时最常用。</li>
+      <li><b>非儿化</b>：car / far / water 末尾不带 r。</li>
+      <li><b>伦敦下层（Cockney）</b>：h 音脱落（'ouse）、th 变 f/v（think→fink）、t 喉塞（water→wa'er）、me 代 my。1890s 的口音和现代不同，别用 innit / bruv 这类现代词。</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>线索：提示 vs 隐藏</h2>
+    <ul>
+      <li><b>提示</b>：把线索词放到<b>句末</b>（英语默认焦点位置）并重读；或重读后接一个 fall-rise，让观众觉得"这句没说完"。</li>
+      <li><b>隐藏</b>：把线索塞进并列/从句，用平调一带而过；或让它出现在"顺便一提"的弱读成分里。</li>
+      <li><b>别平均用力</b>：每个实词都重读 = 没有焦点，观众抓不到重点，也听不出潜台词。</li>
+      <li><b>旧信息弱、新信息重</b>：侦探复述已知事实时弱读，抛出关键新细节时重读——这是最可靠的一条。</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+(function(){
+"use strict";
+
+var FUNC = new Set(("a an the of in on at to for with by from into onto upon about after before under over through " +
+  "between among against without within during since until till across along behind beyond near off out up down " +
+  "and or but nor so yet because if unless though although while when where as than that whether " +
+  "i you he she it we they me him her us them my your his its our their mine yours hers ours theirs " +
+  "myself yourself himself herself itself ourselves themselves this these those who whom whose which what " +
+  "am is are was were be been being do does did have has had will would shall should can could may might").split(" "));
+
+var NEG  = new Set("not never no none nothing nobody nowhere neither cannot".split(" "));
+var EMPH = new Set("only even just exactly actually really absolutely certainly definitely simply merely especially particularly must always".split(" "));
+
+var WEAK = {
+  "and":"/ənd/ 或 /ən/","of":"/əv/","to":"/tə/","for":"/fə/","from":"/frəm/","was":"/wəz/","were":"/wə/",
+  "are":"/ə/","is":"/ɪz/","have":"/əv/","has":"/əz/","had":"/əd/","can":"/kən/","could":"/kəd/",
+  "would":"/wəd/","should":"/ʃəd/","must":"/məst/","him":"/ɪm/","her":"/ə/","them":"/ðəm/","us":"/əs/",
+  "you":"/jə/","your":"/jə/","a":"/ə/","an":"/ən/","the":"/ðə/","some":"/səm/","but":"/bət/","than":"/ðən/",
+  "at":"/ət/","as":"/əz/","that":"/ðət/","there":"/ðə/","do":"/də/","does":"/dəz/","did":"/dɪd/","been":"/bɪn/"
+};
+
+function esc(s){ return s.replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+
+function tokenize(s){
+  var re = /[A-Za-z]+(?:['’][A-Za-z]+)*|\d+(?:[.,]\d+)*|\s+|[^\s]/g, out = [], m;
+  while ((m = re.exec(s)) !== null) {
+    var t = m[0];
+    var kind = /^\s+$/.test(t) ? "sp" : (/^[A-Za-z0-9]/.test(t) ? "word" : "punct");
+    out.push({raw:t, kind:kind});
+  }
+  return out;
+}
+
+function classify(raw, atStart){
+  var w = raw.toLowerCase().replace(/’/g, "'");
+  if (/^\d/.test(w)) return "num";
+  if (NEG.has(w)) return "neg";
+  if (EMPH.has(w)) return "emph";
+  if (FUNC.has(w)) return "func";
+  if (/^[A-Z]/.test(raw) && !atStart) return "prop";
+  return "content";
+}
+
+var CLS_LABEL = {content:"实词", func:"功能词", neg:"否定词", emph:"焦点副词", prop:"专名", num:"数字"};
+var REASON = {
+  def:"句末焦点：英语默认把信息焦点放在句子最后，重读它",
+  neg:"否定词是焦点：强调「没」这件事",
+  emph:"焦点副词：它标记的就是对比重点",
+  contrast:"与前半句构成对比，两边都要重读",
+  prop:"专名承载关键信息",
+  num:"数字是关键信息，不能含糊",
+  secondary:"实词，非焦点位置，次重读即可",
+  weak:"功能词，弱读，别给它重音"
+};
+
+function findToken(toks, word){
+  for (var i=0;i<toks.length;i++){
+    if (toks[i].kind==="word" && toks[i].raw.toLowerCase().replace(/’/g,"'")===word) return i;
+  }
+  return -1;
+}
+
+// 在实词索引表 content 里，找离 t 最近的、位于 dir 方向的词
+function nearest(content, t, dir){
+  var best = -1;
+  for (var i=0;i<content.length;i++){
+    if (dir > 0 && content[i] > t){ best = content[i]; break; }
+    if (dir < 0 && content[i] < t){ best = content[i]; }
+  }
+  return best;
+}
+
+function analyze(text){
+  var toks = tokenize(text);
+  var words = [], i;
+  var firstWordSeen = false;
+  for (i=0;i<toks.length;i++){
+    if (toks[i].kind === "word"){
+      var atStart = !firstWordSeen;
+      firstWordSeen = true;
+      toks[i].cls = classify(toks[i].raw, atStart);
+      toks[i].level = 0;
+      toks[i].reason = "";
+      words.push(i);
+    }
+  }
+
+  var content = words.filter(function(k){ return ["content","num","prop"].indexOf(toks[k].cls) >= 0; });
+  var negs = words.filter(function(k){ return toks[k].cls === "neg"; });
+  var emphs = words.filter(function(k){ return toks[k].cls === "emph"; });
+  var primarySet = [];
+
+  function add(k){ if (k >= 0 && primarySet.indexOf(k) < 0) primarySet.push(k); }
+
+  // ① 对比结构：not X but Y / X rather than Y / X, not Y
+  words.forEach(function(k){
+    var w = toks[k].raw.toLowerCase();
+    if (w === "but"){
+      add(nearest(content, k, -1)); add(nearest(content, k, 1));
+    } else if (w === "than" && toks[k-1] && toks[k-1].raw.toLowerCase() === "rather"){
+      add(nearest(content, k, -1)); add(nearest(content, k, 1));
+    } else if (w === "not"){
+      add(nearest(content, k, -1)); add(nearest(content, k, 1));
+    }
+  });
+
+  // ② 焦点副词：only / even / just 等，重音落在它后面的实词上
+  emphs.forEach(function(k){ add(nearest(content, k, 1)); });
+
+  // ③ 句首否定：给主重音
+  var firstWord = words.length ? words[0] : -1;
+  negs.forEach(function(k){ if (k === firstWord) add(k); });
+
+  // ④ 默认：句末焦点（最后一个实词）
+  if (!primarySet.length){
+    if (content.length) add(content[content.length-1]);
+    else if (negs.length) add(negs[negs.length-1]);
+    else if (emphs.length) add(emphs[emphs.length-1]);
+    else if (words.length) add(words[words.length-1]);
+  }
+
+  words.forEach(function(k){
+    var t = toks[k];
+    if (primarySet.indexOf(k) >= 0){
+      t.level = 2;
+      t.reason = (t.cls === "neg") ? REASON.neg
+               : (t.cls === "prop") ? REASON.prop
+               : (t.cls === "num") ? REASON.num
+               : (primarySet.length > 1 ? REASON.contrast : REASON.def);
+    } else if (t.cls === "neg"){
+      t.level = 1; t.reason = "否定词通常也带次重音；若在对比中则升为主重音";
+    } else if (t.cls === "content" || t.cls === "num" || t.cls === "prop" || t.cls === "emph"){
+      t.level = 1; t.reason = REASON.secondary;
+    } else {
+      t.level = 0; t.reason = REASON.weak;
+    }
+  });
+
+  return {toks:toks, words:words, primarySet:primarySet};
+}
+
+function renderAnnot(res){
+  var html = "";
+  res.toks.forEach(function(t){
+    if (t.kind === "word") html += "<span class='w l"+t.level+"'>" + esc(t.raw) + "</span>";
+    else if (t.kind === "sp") html += " ";
+    else html += "<span class='p'>" + esc(t.raw) + "</span>";
+  });
+  return html;
+}
+
+function intonation(text){
+  var t = text.trim(), notes = [];
+  var isWh = /^(what|why|who|whom|whose|where|when|how|which)\b/i.test(t);
+  if (/\?$/.test(t)){
+    notes.push(isWh ? "特殊疑问句：句末<b>降调</b>（不是升调）" : "一般疑问句：句末<b>升调</b>");
+  } else if (/!$/.test(t)){
+    notes.push("感叹/命令：<b>降调</b>，落点干脆");
+  } else if (/(\.\.\.|…)$/.test(t)){
+    notes.push("句尾省略：<b>平调或降-升（fall-rise）</b>——话没说完、留钩子");
+  } else {
+    notes.push("陈述句：句末<b>降调</b>（默认）");
+  }
+  var commas = (t.match(/,/g) || []).length;
+  if (commas >= 1) notes.push("有逗号：" + (commas >= 2 ? "列举——前几项<b>升调</b>，最后一项<b>降调</b>" : "短暂停顿，语调略提"));
+  if (/\b(but|though|although)\b/i.test(t)) notes.push("转折词前可稍停，转折处语调抬高再落下");
+  return notes;
+}
+
+function renderTable(res){
+  var rows = "";
+  res.words.forEach(function(k){
+    var t = res.toks[k];
+    var lv = t.level === 2 ? "<span class='tag lv2'>主重音</span>" : t.level === 1 ? "<span class='tag lv1'>次重读</span>" : "<span class='tag lv0'>弱读</span>";
+    var weak = WEAK[t.raw.toLowerCase().replace(/’/g,"'")] || (t.level === 0 ? "轻、短、含糊" : "—");
+    rows += "<tr><td class='wd'>" + esc(t.raw) + "</td><td>" + (CLS_LABEL[t.cls]||"") + "</td><td>" + lv +
+            "</td><td>" + esc(t.reason) + "</td><td class='muted'>" + weak + "</td></tr>";
+  });
+  return rows || "<tr><td colspan='5' class='muted'>没有可分析的词</td></tr>";
+}
+
+var DEMOS = [
+  {title:"读法 1 · 强调「是谁」", s:"**THE BUTLER** was in the library at nine.", m:"不是园丁、不是女仆——身份是关键"},
+  {title:"读法 2 · 强调「确实在」", s:"The butler **WAS** in the library at nine.", m:"回应“他不在场”的质疑，强调事实成立"},
+  {title:"读法 3 · 强调「在里面」", s:"The butler was **IN** the library at nine.", m:"不是门口、不是窗外，是里面"},
+  {title:"读法 4 · 强调「地点」", s:"The butler was in the **LIBRARY** at nine.", m:"不是餐厅、不是大厅——位置是关键"},
+  {title:"读法 5 · 强调「时间」", s:"The butler was in the library at **NINE**.", m:"不是十点——时间点是关键"}
+];
+
+var DEMOS2 = [
+  {title:"I · 不是我说的", s:"**I** never said he took the ring.", m:"是别人说的"},
+  {title:"NEVER · 我根本没说过", s:"I **NEVER** said he took the ring.", m:"最强否认"},
+  {title:"SAID · 我没“说”，但……", s:"I never **SAID** he took the ring.", m:"可能暗示过、写过、让人以为过"},
+  {title:"HE · 不是他拿的", s:"I never said **HE** took the ring.", m:"是别人拿的"},
+  {title:"TOOK · 不是“拿”", s:"I never said he **TOOK** the ring.", m:"也许是借、捡、捡到没还"},
+  {title:"RING · 不是戒指", s:"I never said he took the **RING**.", m:"是别的东西"}
+];
+
+function renderDemos(arr){
+  var html = "";
+  arr.forEach(function(d){
+    var s = esc(d.s).replace(/\*\*(.+?)\*\*/g, "<span class='l2'>$1</span>");
+    html += "<div class='read'><div class='muted' style='font-size:11.5px'>" + esc(d.title) + "</div>" +
+            "<div class='s'>" + s + "</div><div class='m'>" + esc(d.m) + "</div></div>";
+  });
+  return html;
+}
+
+function run(){
+  var text = document.getElementById("inp").value.trim();
+  if (!text){ return; }
+  var res = analyze(text);
+  document.getElementById("annot").innerHTML = renderAnnot(res);
+  document.getElementById("tbl").innerHTML = renderTable(res);
+  var notes = intonation(text);
+  document.getElementById("tone").innerHTML = notes.map(function(n){ return "<div class='note'>" + n + "</div>"; }).join("");
+  window.__last = {text:text, res:res, notes:notes};
+}
+
+document.getElementById("run").onclick = run;
+document.getElementById("s1").onclick = function(){ document.getElementById("inp").value = "The butler was in the library at nine."; run(); };
+document.getElementById("s2").onclick = function(){ document.getElementById("inp").value = "I never said he took the ring."; run(); };
+document.getElementById("s3").onclick = function(){ document.getElementById("inp").value = "There was nothing in the study... except the smell of tobacco."; run(); };
+
+document.getElementById("inp").addEventListener("keydown", function(e){
+  if ((e.ctrlKey||e.metaKey) && e.key === "Enter"){ e.preventDefault(); run(); }
+});
+
+document.getElementById("copy").onclick = function(){
+  var d = window.__last;
+  if (!d){ return; }
+  var plain = "";
+  d.res.toks.forEach(function(t){
+    if (t.kind === "word") plain += (t.level === 2 ? "**" + t.raw + "**" : t.raw);
+    else plain += t.raw;
+  });
+  var out = plain + "\n\n[语调] " + d.notes.join("；").replace(/<\/?b>/g, "") + "\n";
+  navigator.clipboard.writeText(out).then(function(){
+    document.getElementById("msg").textContent = "已复制";
+    setTimeout(function(){ document.getElementById("msg").textContent = ""; }, 1800);
+  }, function(){
+    document.getElementById("msg").textContent = "复制失败，请手动选中";
+  });
+};
+
+document.getElementById("demos").innerHTML =
+  "<div style='font-weight:600;font-size:12.5px;color:#c9d3e5;margin:2px 0 6px'>The butler was in the library at nine.</div>" +
+  renderDemos(DEMOS) +
+  "<div style='font-weight:600;font-size:12.5px;color:#c9d3e5;margin:14px 0 6px'>I never said he took the ring.</div>" +
+  renderDemos(DEMOS2);
+
+run();
+})();
+</script>
+</body>
+</html>

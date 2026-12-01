@@ -1,0 +1,46 @@
+{
+  "name": "dsh-lqa-panel",
+  "version": "0.1.2",
+  "private": false,
+  "type": "module",
+  "description": "LQA five-layer review panel for DeepSeek Harness: paste a quest text into the composer dock and send it to the current session for a five-layer localization review.",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "lqa",
+    "game-localization",
+    "localization-qa"
+  ],
+  "license": "MIT",
+  "author": "xsarthur90-art",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xsarthur90-art/lqa-toolkit.git"
+  },
+  "homepage": "https://github.com/xsarthur90-art/lqa-toolkit#dsh-lqa-panel",
+  "bugs": {
+    "url": "https://github.com/xsarthur90-art/lqa-toolkit/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+    }
+  }
+}

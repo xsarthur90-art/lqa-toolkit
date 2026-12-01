@@ -1,0 +1,7 @@
+node_modules/
+_t_*.js
+_t*.mjs
+_scan*.js
+_r*.js
+.DS_Store
+Thumbs.db

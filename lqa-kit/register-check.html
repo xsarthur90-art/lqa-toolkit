@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>LQA Register Check · 维多利亚英式英语自检器</title>
+<style>
+  :root { --bg:#0f1419; --panel:#171d25; --panel2:#1e2630; --line:#2c3846; --fg:#e6edf3; --dim:#8d9bab;
+          --accent:#d8a657; --red:#e06c75; --orange:#e5a05a; --yellow:#e5c07b; --green:#98c379; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:20px; background:var(--bg); color:var(--fg);
+         font:14px/1.6 "Segoe UI","Microsoft YaHei",system-ui,sans-serif; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  h1 span { color:var(--accent); }
+  .sub { color:var(--dim); font-size:12.5px; margin-bottom:14px; }
+  .wrap { display:grid; grid-template-columns: 1fr 380px; gap:14px; }
+  @media (max-width: 1000px) { .wrap { grid-template-columns: 1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  textarea { width:100%; height:360px; resize:vertical; background:var(--panel2); color:var(--fg);
+             border:1px solid var(--line); border-radius:6px; padding:10px; font:13.5px/1.7 Consolas,"Microsoft YaHei",monospace; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+  button { background:var(--panel2); color:var(--fg); border:1px solid var(--line); border-radius:6px;
+           padding:6px 12px; cursor:pointer; font-size:13px; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); color:#1a1206; border-color:var(--accent); font-weight:600; }
+  button:disabled { opacity:.4; cursor:default; }
+  .muted { color:var(--dim); font-size:12px; }
+  .stat { font-size:13px; color:var(--dim); margin:6px 0; }
+  .stat b { color:var(--fg); }
+  .issue { border-left:3px solid var(--line); background:var(--panel2); border-radius:0 6px 6px 0;
+           padding:7px 10px; margin-bottom:6px; }
+  .issue .head { display:flex; gap:6px; align-items:center; font-size:12px; }
+  .ln { font-size:11px; color:var(--accent); background:#2b2114; border:1px solid var(--line);
+        border-radius:3px; padding:0 4px; cursor:pointer; font-family:Consolas,monospace; }
+  .ln:hover { border-color:var(--accent); }
+  .sev { font-size:11px; padding:0 5px; border-radius:3px; font-weight:600; }
+  .sev.CRITICAL { background:#4a1d22; color:#ff9aa3; }
+  .sev.MAJOR    { background:#4a2e18; color:#ffb37a; }
+  .sev.MINOR    { background:#3d3a1c; color:#e8d47a; }
+  .tag { font-size:11px; color:var(--dim); border:1px solid var(--line); border-radius:3px; padding:0 4px; }
+  .why { font-size:12.5px; color:var(--dim); margin-top:3px; }
+  .fix { font-size:12.5px; color:var(--green); }
+  code { background:#00000055; padding:1px 4px; border-radius:3px; color:var(--accent); }
+  #preview { white-space:pre-wrap; font:13.5px/1.8 Consolas,"Microsoft YaHei",monospace;
+             margin-top:10px; padding:10px; min-height:80px; border:1px dashed var(--line); border-radius:6px; }
+  #preview mark { background:#e06c7540; color:#ffb3b9; border-radius:2px; padding:0 1px; }
+  #preview mark[data-sev="MINOR"] { background:#e5c07b35; color:#ffe2a0; }
+  .chk { display:flex; align-items:center; gap:5px; font-size:12.5px; color:var(--dim); cursor:pointer; }
+  .gloss { width:100%; height:92px; background:var(--panel2); color:var(--fg); border:1px solid var(--line);
+           border-radius:6px; padding:8px; font:12.5px/1.6 Consolas,monospace; }
+  .legend b { font-weight:600; }
+  .hint { font-size:12px; color:var(--dim); margin:8px 0 0; padding-left:18px; }
+  .hint li { margin-bottom:3px; }
+  #copybox { display:none; }
+</style>
+</head>
+<body>
+<h1>LQA <span>Register Check</span> · 维多利亚英式英语自检器</h1>
+<div class="sub">纯本地、离线运行。把游戏里的英文原文粘贴进来，先过一遍机械规则（拼写/用词/语域/标点），再人工判断语境。规则只负责"可疑"，不负责"定稿"。</div>
+
+<div class="wrap">
+  <div>
+    <div class="card">
+      <div class="row" style="margin-bottom:8px">
+        <label class="chk"><input type="checkbox" id="bimode"> 双语对照（中文列 + 英文列，逐行比对）</label>
+      </div>
+      <div id="cnwrap" style="display:none">
+        <div class="muted" style="margin-bottom:6px">中文原文（一行一条，必须和英文行序一一对应）：</div>
+        <textarea id="cn" spellcheck="false" style="height:170px" placeholder="你终于来了，侦探。
+把黄铜钥匙{0}放在桌上。"></textarea>
+        <div class="row" style="margin-bottom:10px">
+          <button id="sampleBi">载入双语示例</button>
+          <span class="muted">从 Excel 里分别复制两列，直接粘进来</span>
+        </div>
+      </div>
+      <div class="muted" style="margin-bottom:6px">英文原文（英文版截图里看到的文本）：</div>
+      <textarea id="inp" spellcheck="false" placeholder="把英文台词粘进来（一行一句，或整张表）。
+
+点「载入示例」= 《白银之城》库拉蒂 PV 的官方英文字幕，
+可以看到现代美式口语是怎么被规则标出来的。"></textarea>
+      <div class="row">
+        <button class="primary" id="run">检查 (Ctrl+Enter)</button>
+        <button id="sample">载入示例（白银之城 PV）</button>
+        <button id="clear">清空</button>
+        <label class="chk"><input type="checkbox" id="strict"> 只看 MAJOR / CRITICAL（隐藏 MINOR）</label>
+        <label class="chk"><input type="checkbox" id="usspell"> 只查美式拼写</label>
+      </div>
+      <div id="preview"></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:6px">检查结果</div>
+      <div class="stat" id="stat">尚未检查。</div>
+      <div id="list"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div style="font-weight:600;margin-bottom:4px">术语表（可选）</div>
+      <div class="muted" style="font-size:12px;margin-bottom:6px">每行 <code>英文术语 = 中文</code>。出现但未按术语表大小写/形式出现的词会被标出来。</div>
+      <textarea class="gloss" id="gloss" spellcheck="false" placeholder="Scotland Yard = 苏格兰场
+Watson = 华生"></textarea>
+      <div class="row">
+        <button id="copy">复制全部问题</button>
+        <span class="muted" id="copymsg"></span>
+      </div>
+      <ul class="hint">
+        <li>红 = 大概率是错；黄 = 看语境，可能是风格选择。</li>
+        <li><b>批量模式</b>：把整张文本表一次粘进来（一行一条，几百行也行），跑完点结果里的 <b>L12</b> 这类行号，输入框会跳到那一行。</li>
+        <li><b>双语对照</b>：勾上后多出中文列。从 Excel 分别复制两列、各粘一边，逐行比：漏译、占位符不匹配、数字不一致、长度异常都能抓。</li>
+        <li>先跑规则，再问一句："这句如果我是 1891 年的伦敦人，会这么说吗？"</li>
+        <li>「载入示例」是《白银之城》PV 的官方英文字幕——里面 <b>cool / hop on / just calm down</b> 这类是<b>现代美式口语</b>，和"福尔摩斯时期英式"冲突，规则会把它们标出来。</li>
+        <li>拿不准的整句，连截图一起发给 DSH 做人工判定。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- 规则表 ----------
+  // kind: AME 美式 / REG 现代语域 / ANA 时代错置 / SPELL 英式拼写 / PUNCT 标点本地化 / GLOSS 术语
+  var RULES = [
+    // ===== 美式用词 =====
+    {re:/\bgotten\b/gi, kind:"AME", sev:"MAJOR", name:"gotten（美式）", why:"英式英语用 got。", fix:"got"},
+    {re:/\bapartment\b/gi, kind:"AME", sev:"MAJOR", name:"apartment（美式）", why:"伦敦英语用 flat；高档公寓可说 apartments，但角色对白通常用 flat。", fix:"flat / lodgings"},
+    {re:/\belevator\b/gi, kind:"AME", sev:"MAJOR", name:"elevator（美式）", why:"英式用 lift（且 1890s 伦敦多为人手操作的 lift）。", fix:"lift"},
+    {re:/\bsidewalk\b/gi, kind:"AME", sev:"MAJOR", name:"sidewalk（美式）", why:"英式用 pavement。", fix:"pavement"},
+    {re:/\bfall\b(?=\s*(?:is|has|comes|approaches|of\s+\d{4}))/gi, kind:"AME", sev:"MINOR", name:"fall = 秋天（美式）", why:"英式说 autumn。", fix:"autumn"},
+    {re:/\bvacation\b/gi, kind:"AME", sev:"MAJOR", name:"vacation（美式）", why:"英式用 holiday。", fix:"holiday"},
+    {re:/\bcandy\b/gi, kind:"AME", sev:"MINOR", name:"candy（美式）", why:"英式用 sweets。", fix:"sweets"},
+    {re:/\bfaucet\b/gi, kind:"AME", sev:"MAJOR", name:"faucet（美式）", why:"英式用 tap。", fix:"tap"},
+    {re:/\btrash\b/gi, kind:"AME", sev:"MINOR", name:"trash（美式）", why:"英式用 rubbish。", fix:"rubbish"},
+    {re:/\bgarbage\b/gi, kind:"AME", sev:"MINOR", name:"garbage（美式）", why:"英式用 rubbish。", fix:"rubbish"},
+    {re:/\bmom\b|\bmommy\b/gi, kind:"AME", sev:"MAJOR", name:"mom（美式）", why:"英式用 mum。", fix:"mum"},
+    {re:/\bdiaper\b/gi, kind:"AME", sev:"MAJOR", name:"diaper（美式）", why:"英式用 nappy。", fix:"nappy"},
+    {re:/\bfanny\b/gi, kind:"AME", sev:"MINOR", name:"fanny（美式=臀部）", why:"英式里 fanny 是粗俗俚语，含义完全不同——英美歧义词，极易翻车。", fix:"避免；改用 backside / rear"},
+    {re:/\bpants\b/gi, kind:"AME", sev:"MINOR", name:"pants（美式=裤子）", why:"英式 pants 指内裤；裤子是 trousers。", fix:"trousers"},
+    {re:/\bpurse\b/gi, kind:"AME", sev:"MINOR", name:"purse（美式=女用手袋）", why:"英式 purse 指钱包；手袋是 handbag。", fix:"handbag"},
+    {re:/\bcloset\b/gi, kind:"AME", sev:"MINOR", name:"closet（美式=衣柜）", why:"英式用 wardrobe。", fix:"wardrobe"},
+    {re:/\bcounterclockwise\b/gi, kind:"AME", sev:"MINOR", name:"counterclockwise（美式）", why:"英式用 anticlockwise。", fix:"anticlockwise"},
+    {re:/\bflashlight\b/gi, kind:"AME", sev:"MAJOR", name:"flashlight（美式）", why:"英式用 torch；1890s 语境下应是 lantern / lamp。", fix:"torch / lantern"},
+    {re:/\btruck\b/gi, kind:"AME", sev:"MINOR", name:"truck（美式）", why:"英式用 lorry；1890s 更可能是 wagon / cart。", fix:"lorry / wagon"},
+    {re:/\bcab\b(?=\s*(?:driver|ride))/gi, kind:"AME", sev:"MINOR", name:"cab driver（美式搭配）", why:"伦敦语境用 cabman / hansom driver。", fix:"cabman"},
+    {re:/\bsoccer\b/gi, kind:"AME", sev:"MAJOR", name:"soccer（美式）", why:"英式用 football。", fix:"football"},
+    {re:/\bfootball\b/gi, kind:"UK", sev:"MINOR", name:"football（英式=足球）", why:"注意：美式玩家会理解成橄榄球；本作是英伦背景，保留 football 正确，但涉及 UI 图标时留意歧义。", fix:"保持 football"},
+
+    // ===== 现代语域 / 口语 =====
+    {re:/\b(?:okay|ok)\b/gi, kind:"REG", sev:"MINOR", name:"okay / OK（现代口语）", why:"1839 年才出现，1890s 伦敦侦探对白里显得现代。可改用 very well / right / agreed / as you wish。", fix:"very well / right"},
+    {re:/\bgonna\b/gi, kind:"REG", sev:"MINOR", name:"gonna（现代缩写）", why:"口头缩写，维多利亚书面/对白中不常见；lower-class 对白可用，但要全篇统一。", fix:"going to"},
+    {re:/\bwanna\b/gi, kind:"REG", sev:"MINOR", name:"wanna（现代缩写）", why:"同上。", fix:"want to"},
+    {re:/\bgotta\b/gi, kind:"REG", sev:"MINOR", name:"gotta（现代缩写）", why:"同上。", fix:"have to / must"},
+    {re:/\byeah\b|\byep\b|\bnope\b/gi, kind:"REG", sev:"MINOR", name:"yeah / yep / nope（现代口语）", why:"维多利亚对白多用 aye / yes / no；yeah 作口语标记会显现代。", fix:"yes / aye / no"},
+    {re:/\bain't\b/gi, kind:"REG", sev:"MAJOR", name:"ain't（口语/非正式）", why:"ain't 在 19 世纪英国常被视作粗俗/下层口语；上流或官方人物用它出戏，下层角色可用但需全篇一致。", fix:"am not / isn't / aren't（按人物身份）"},
+    {re:/\b(?:cool|awesome|amazing|super)\b/gi, kind:"REG", sev:"MAJOR", name:"cool / awesome（现代俚语）", why:"现代美式俚语，1890s 人物不会这么说。", fix:"fine / splendid / remarkable"},
+    {re:/\bguys\b/gi, kind:"REG", sev:"MAJOR", name:"guys（现代称呼）", why:"现代美式称呼；维多利亚用 ladies and gentlemen / you there / lads。", fix:"ladies and gentlemen / you there"},
+    {re:/\bhi\b|\bhey\b/gi, kind:"REG", sev:"MINOR", name:"hi / hey（现代招呼）", why:"维多利亚招呼用 good day / good evening / hallo。", fix:"good day / hallo"},
+    {re:/\b(?:phone|mobile|cellphone|cell)\b/gi, kind:"ANA", sev:"MAJOR", name:"phone / mobile（时代错置）", why:"1890s 没有电话；若指电报用 telegram / wire。", fix:"telegram / wire"},
+    {re:/\bemail\b|\be-mail\b/gi, kind:"ANA", sev:"CRITICAL", name:"email（时代错置）", why:"1890s 不存在；用 letter / note / wire。", fix:"letter / note"},
+    {re:/\b(?:internet|website|online|app)\b/gi, kind:"ANA", sev:"CRITICAL", name:"internet / app（时代错置）", why:"现代概念，维多利亚背景不可出现。", fix:"删除或改写"},
+    {re:/\b(?:car|automobile)\b/gi, kind:"ANA", sev:"MINOR", name:"car / automobile（时代敏感）", why:"1890s 汽车刚出现，伦敦街头极少；角色说 car 会让人出戏。用 carriage / cab / hansom。", fix:"carriage / cab"},
+    {re:/\b(?:movie|film|cinema)\b/gi, kind:"ANA", sev:"CRITICAL", name:"movie / cinema（时代错置）", why:"电影在 1890s 末才出现，且不普及。", fix:"删除或改写"},
+    {re:/\b(?:radio|TV|television)\b/gi, kind:"ANA", sev:"CRITICAL", name:"radio / TV（时代错置）", why:"1890s 无广播/电视。", fix:"删除或改写"},
+    {re:/\b(?:gun|pistol|revolver)\b/gi, kind:"ANA", sev:"MINOR", name:"gun / pistol / revolver（时代敏感）", why:"1890s 手枪存在，但伦敦警察通常不带枪；用词要贴合人物身份。", fix:"保持，但核对人物设定"},
+    {re:/\b(?:scientist)\b/gi, kind:"ANA", sev:"MINOR", name:"scientist（词源时代敏感）", why:"scientist 一词 1833 年才造出，1890s 可用但偏新；福尔摩斯时代更常说 man of science。", fix:"man of science（视语境）"},
+    {re:/\b(?:detective)\b/gi, kind:"REG", sev:"MINOR", name:"detective（检查是否滥用）", why:"1890s 已有 detective，但伦敦警探常用 inspector / constable / plain-clothes officer。", fix:"核对人物身份"},
+
+    // ===== 英式拼写 =====
+    {re:/\bcolor(s|ed|ing)?\b/gi, kind:"SPELL", sev:"MAJOR", name:"color → colour", why:"英式拼写。", fix:"colour"},
+    {re:/\bfavor(ite|s|ed|ing)?\b/gi, kind:"SPELL", sev:"MAJOR", name:"favor → favour", why:"英式拼写。", fix:"favour"},
+    {re:/\bhonor(s|ed|ing)?\b/gi, kind:"SPELL", sev:"MAJOR", name:"honor → honour", why:"英式拼写。", fix:"honour"},
+    {re:/\bneighbor(s|hood)?\b/gi, kind:"SPELL", sev:"MAJOR", name:"neighbor → neighbour", why:"英式拼写。", fix:"neighbour"},
+    {re:/\bhumor(s|ed)?\b/gi, kind:"SPELL", sev:"MAJOR", name:"humor → humour", why:"英式拼写。", fix:"humour"},
+    {re:/\blabor(s|ed|ing)?\b/gi, kind:"SPELL", sev:"MAJOR", name:"labor → labour", why:"英式拼写。", fix:"labour"},
+    {re:/\bcenter(s|ed)?\b/gi, kind:"SPELL", sev:"MAJOR", name:"center → centre", why:"英式拼写。", fix:"centre"},
+    {re:/\btheater(s)?\b/gi, kind:"SPELL", sev:"MAJOR", name:"theater → theatre", why:"英式拼写。", fix:"theatre"},
+    {re:/\bdefense\b/gi, kind:"SPELL", sev:"MAJOR", name:"defense → defence", why:"英式拼写。", fix:"defence"},
+    {re:/\boffense\b/gi, kind:"SPELL", sev:"MAJOR", name:"offense → offence", why:"英式拼写。", fix:"offence"},
+    {re:/\blicense\b(?=\s*(?:to|for|plate))/gi, kind:"SPELL", sev:"MINOR", name:"license（名词英式拼写）", why:"英式名词用 licence，动词用 license。", fix:"licence"},
+    {re:/\bpractice\b(?=\s*(?:of|room|nurse))/gi, kind:"SPELL", sev:"MINOR", name:"practice（名词英式拼写）", why:"英式名词用 practise 作动词、practice 作名词——此处核对词性。", fix:"核对词性"},
+    {re:/\brealiz(e|es|ed|ing)\b/gi, kind:"SPELL", sev:"MAJOR", name:"realize → realise", why:"英式拼写。", fix:"realise"},
+    {re:/\borganiz(e|es|ed|ing)\b/gi, kind:"SPELL", sev:"MAJOR", name:"organize → organise", why:"英式拼写。", fix:"organise"},
+    {re:/\brecogniz(e|es|ed|ing)\b/gi, kind:"SPELL", sev:"MAJOR", name:"recognize → recognise", why:"英式拼写。", fix:"recognise"},
+    {re:/\bapologiz(e|es|ed|ing)\b/gi, kind:"SPELL", sev:"MAJOR", name:"apologize → apologise", why:"英式拼写。", fix:"apologise"},
+    {re:/\btravel(er|ers|ing|ed)\b/gi, kind:"SPELL", sev:"MINOR", name:"traveler → traveller", why:"英式拼写双写 l。", fix:"traveller"},
+    {re:/\bcancel(ed|ing)\b/gi, kind:"SPELL", sev:"MINOR", name:"canceled → cancelled", why:"英式拼写双写 l。", fix:"cancelled"},
+    {re:/\bmodel(ed|ing)\b/gi, kind:"SPELL", sev:"MINOR", name:"modeled → modelled", why:"英式拼写双写 l。", fix:"modelled"},
+    {re:/\bfulfill\b/gi, kind:"SPELL", sev:"MINOR", name:"fulfill → fulfil", why:"英式拼写单 l。", fix:"fulfil"},
+    {re:/\benroll\b/gi, kind:"SPELL", sev:"MINOR", name:"enroll → enrol", why:"英式拼写单 l。", fix:"enrol"},
+    {re:/\bgray\b/gi, kind:"SPELL", sev:"MINOR", name:"gray → grey", why:"英式拼写。", fix:"grey"},
+    {re:/\bjewelry\b/gi, kind:"SPELL", sev:"MINOR", name:"jewelry → jewellery", why:"英式拼写。", fix:"jewellery"},
+    {re:/\bprogram\b/gi, kind:"SPELL", sev:"MINOR", name:"program → programme", why:"英式拼写（计算机程序除外）。", fix:"programme"},
+    {re:/\bcheck\b(?=\s*(?:the|your|it|this|that)\b)/gi, kind:"SPELL", sev:"MINOR", name:"check（英式动词=check，名词=cheque）", why:"英式支票拼 cheque；动词 check 正确，但 UI 里 check 与 cheque 别混。", fix:"核对词性"},
+    {re:/\bcurb\b/gi, kind:"SPELL", sev:"MINOR", name:"curb（美式=路缘）", why:"英式路缘是 kerb；curb 作「抑制」讲则正确。", fix:"kerb（路缘义）"},
+    {re:/\btire(s|d)?\b/gi, kind:"SPELL", sev:"MINOR", name:"tire → tyre（轮胎）", why:"英式轮胎拼 tyre；tire 作「疲倦」讲正确。", fix:"tyre"},
+    {re:/\bairplane\b/gi, kind:"SPELL", sev:"MAJOR", name:"airplane（美式）", why:"英式用 aeroplane；1890s 语境更可能是 airship。", fix:"aeroplane / airship"},
+    {re:/\bmailman\b/gi, kind:"SPELL", sev:"MAJOR", name:"mailman（美式）", why:"英式用 postman。", fix:"postman"},
+    {re:/\bmath\b/gi, kind:"SPELL", sev:"MINOR", name:"math（美式）", why:"英式用 maths。", fix:"maths"},
+    {re:/\bmom\b|\bmommy\b/gi, kind:"SPELL", sev:"MAJOR", name:"mom（美式）", why:"英式用 mum。", fix:"mum"},
+    {re:/\bjacket\b(?=\s*(?:potato|chips))/gi, kind:"SPELL", sev:"MINOR", name:"jacket potato", why:"英式说法正确；但注意 1890s 伦敦街头小吃更常说 baked potato。", fix:"核对时代"},
+    // 数字/日期本地化
+    {re:/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g, kind:"PUNCT", sev:"MAJOR", name:"日期顺序（dd/mm 还是 mm/dd？）", why:"英式日期为 DD/MM/YYYY；美式为 MM/DD/YYYY。03/04 这类歧义日期是最常见的本地化事故。", fix:"核对项目规范；建议写成 3 April 1891 消除歧义"},
+    {re:/\$\d|\d+\s*(?:dollars|USD)\b/gi, kind:"PUNCT", sev:"MAJOR", name:"美元（£ / dollars）", why:"英伦背景用 £ / pounds / shillings / pence；1890s 还有 sovereign / guinea。", fix:"£ / pounds"},
+    {re:/\b(?:degrees?\s*F|Fahrenheit)\b/gi, kind:"PUNCT", sev:"MINOR", name:"华氏度", why:"英国用摄氏度（°C），1890s 英国科学界也用华氏，需按设定核对。", fix:"核对设定"},
+    {re:/\b(?:Mr|Mrs|Ms|Dr)\./g, kind:"PUNCT", sev:"MINOR", name:"Mr. / Dr. 带点（美式）", why:"英式缩写通常不加点：Mr / Mrs / Dr。", fix:"Mr / Dr"},
+    {re:/\b(?:miss|mister)\b/gi, kind:"PUNCT", sev:"MINOR", name:"miss / mister（小写）", why:"作称呼时应大写 Miss / Mister。", fix:"Miss / Mister"},
+    // 标点
+    {re:/\u201C|\u201D/g, kind:"PUNCT", sev:"MINOR", name:"弯引号（“ ”）", why:"游戏内嵌字体常只支持直引号；若项目规范用直引号，弯引号会显示为方框。", fix:"\"（按项目规范）"},
+    {re:/\u2018|\u2019/g, kind:"PUNCT", sev:"MINOR", name:"弯单引号（‘ ’）", why:"同上；撇号也会触发。", fix:"'（按项目规范）"},
+    {re:/\.\.\./g, kind:"PUNCT", sev:"MINOR", name:"三个点 ... ", why:"部分项目规范要求省略号用单字符 …；混用会造成排版/断行差异。", fix:"…（按项目规范）"},
+    {re:/[ \t]{2,}/g, kind:"PUNCT", sev:"MINOR", name:"连续空格", why:"多余空格会导致对齐/断行异常。", fix:"单个空格"},
+    {re:/[ \t]+[,.!?;:]/g, kind:"PUNCT", sev:"MINOR", name:"标点前有空格", why:"英文标点前不加空格。", fix:"删除空格"},
+    {re:/(?<!\.)[,.!?;:](?=[A-Za-z])/g, kind:"PUNCT", sev:"MINOR", name:"标点后缺空格", why:"英文标点后应有空格（除非后接右引号/括号）。", fix:"加空格"},
+
+    // ===== 全角字符混入（机翻/复制粘贴的典型痕迹，Critical） =====
+    {re:/[\uFF0C\u3002\uFF1B\uFF1A\uFF01\uFF1F\u3001\uFF08\uFF09\u3010\u3011\u300A\u300B]/g, kind:"PUNCT", sev:"CRITICAL", name:"中文全角标点混入英文", why:"英文文本里出现，、。；：！？（）【】《》——要么是漏翻，要么是从中文表直接复制，游戏里会显示成怪字符。", fix:"换成对应英文半角标点"},
+    {re:/\u3000/g, kind:"PUNCT", sev:"CRITICAL", name:"全角空格", why:"全角空格在英文字体里宽度异常，造成断行/对齐错误。", fix:"普通半角空格"},
+    {re:/[\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A]/g, kind:"PUNCT", sev:"CRITICAL", name:"全角字母/数字", why:"全角 ＵＲＬ、１２３ 这类字符在游戏字体里常缺字或宽度错乱。", fix:"改半角"},
+
+    // ===== 机翻腔 / AI 味（不是错，但一眼能看出是机翻，LQA 要改成人话） =====
+    {re:/\bin order to\b/gi, kind:"MT", sev:"MINOR", name:"in order to（机翻腔）", why:"冗余，直接用 to 更自然；对白里尤其明显。", fix:"to"},
+    {re:/\bdue to the fact that\b/gi, kind:"MT", sev:"MINOR", name:"due to the fact that（机翻腔）", why:"典型的中文「因为……的事实」直译。", fix:"because"},
+    {re:/\bit (?:is|should be) (?:worth )?not(?:ed|ing) that\b/gi, kind:"MT", sev:"MINOR", name:"it is worth noting that（机翻腔）", why:"说明文腔调，对白/任务文本里几乎不会出现。", fix:"删掉或改直接陈述"},
+    {re:/\bplease note that\b/gi, kind:"MT", sev:"MINOR", name:"please note that（机翻腔）", why:"系统提示里可接受；角色对白里出现就是机翻。", fix:"按语境删改"},
+    {re:/\b(?:make|be) sure to\b/gi, kind:"MT", sev:"MINOR", name:"make sure to（指令腔）", why:"中文「确保……」直译，读起来像说明书。", fix:"按语境改 remember to / 直接祈使"},
+    {re:/\butili[sz]e\b/gi, kind:"MT", sev:"MINOR", name:"utilize（书面腔）", why:"日常英语几乎不说，是 MT 偏爱词。", fix:"use"},
+    {re:/\bcommence\b/gi, kind:"MT", sev:"MINOR", name:"commence（书面腔）", why:"对白里不自然；1890s 正式文书可用，需按语境判断。", fix:"begin / start"},
+    {re:/\bprior to\b/gi, kind:"MT", sev:"MINOR", name:"prior to（书面腔）", why:"对白里用 before。", fix:"before"},
+    {re:/\bsubsequently\b/gi, kind:"MT", sev:"MINOR", name:"subsequently（书面腔）", why:"叙事里可用，对白里生硬。", fix:"then / after that"},
+    {re:/\b(?:furthermore|moreover)\b/gi, kind:"MT", sev:"MINOR", name:"furthermore / moreover（书面腔）", why:"角色说话不会用这个词。", fix:"and / besides"},
+    {re:/\bin terms of\b/gi, kind:"MT", sev:"MINOR", name:"in terms of（机翻腔）", why:"中文「就……而言」直译。", fix:"按语境重写"},
+    {re:/\bwith regard(?:s)? to\b/gi, kind:"MT", sev:"MINOR", name:"with regard(s) to（书面腔）", why:"对白里用 about。", fix:"about"},
+    {re:/\ba variety of\b/gi, kind:"MT", sev:"MINOR", name:"a variety of（机翻腔）", why:"中文「各种各样的」直译。", fix:"many / different"},
+    {re:/\bthe fact that\b/gi, kind:"MT", sev:"MINOR", name:"the fact that（冗余）", why:"多数情况可删。", fix:"改写句子"},
+    {re:/\bat this point in time\b/gi, kind:"MT", sev:"MINOR", name:"at this point in time（冗余）", why:"绕圈子说法。", fix:"now"},
+    {re:/\bin the event that\b/gi, kind:"MT", sev:"MINOR", name:"in the event that（冗余）", why:"直接 if。", fix:"if"},
+    {re:/\bnot only\b[^.!?]{0,120}?\bbut also\b/gi, kind:"MT", sev:"MINOR", name:"not only ... but also（机翻腔）", why:"中文「不仅……而且」直译，对白里很别扭。", fix:"拆成两句或改 and"},
+    {re:/\bit is (?:important|necessary) to\b/gi, kind:"MT", sev:"MINOR", name:"it is important/necessary to（说明书腔）", why:"中文「有必要……」直译。", fix:"按语境改 must / should / 直接祈使"},
+    {re:/\bthe (?:player|user)\b/gi, kind:"MT", sev:"MAJOR", name:"the player（第三人称）", why:"游戏文本应直接对玩家说 you；「玩家」是策划文档的口吻漏进译文。", fix:"you"},
+    {re:/\bthis (?:quest|mission|task) (?:will|requires|is about)\b/gi, kind:"MT", sev:"MINOR", name:"this quest will...（任务说明腔）", why:"中文任务描述直译，读起来像策划案不像游戏。", fix:"改成玩家视角"},
+    {re:/\bkindly\b/gi, kind:"MT", sev:"MINOR", name:"kindly（翻译体）", why:"中文「请」的过度礼貌直译，英文里显得怪。", fix:"please / 删"},
+    {re:/\bvery (?:good|bad|big|important|nice)\b/gi, kind:"MT", sev:"MINOR", name:"very + 弱形容词", why:"机翻偏爱 very；英文写作更倾向换一个更强的词。", fix:"换更强的形容词"},
+
+    // ===== 文本完整性 / 格式占位符（LQA 必查，错了会崩 UI 或显示占位符） =====
+    {re:/[\u4e00-\u9fa5]+/g, kind:"TEXT", sev:"CRITICAL", name:"残留中文 / 漏译", why:"英文字符串里出现汉字：要么整句没翻，要么中英混排，玩家会直接看到中文。", fix:"译成英文或删除"},
+    {re:/\b(?:TODO|TBD|FIXME|XXX)\b|待翻译|未翻译|待定|待确认/g, kind:"TEXT", sev:"CRITICAL", name:"未完成标记", why:"占位标记漏进了正式文本。", fix:"补上最终译文"},
+    {re:/\{\s*\}/g, kind:"FMT", sev:"MAJOR", name:"空占位符 {}", why:"空占位符会让程序取不到值，运行时可能报错或显示空白。", fix:"补上正确的占位符名"},
+    {re:/\b([A-Za-z]{2,})\s+\1\b/gi, kind:"FMT", sev:"MINOR", name:"重复词（the the）", why:"复制粘贴/机翻常见；注意 had had 之类是真语法，需人工确认。", fix:"删掉一个"},
+    {re:/--/g, kind:"PUNCT", sev:"MINOR", name:"双连字符 --", why:"正式文本用 em dash（—）或 en dash（–），-- 是打字机/代码习惯。", fix:"—（按项目规范）"},
+    {re:/[!?]{2,}/g, kind:"PUNCT", sev:"MINOR", name:"连续感叹号/问号", why:"英文正式文本通常只用一个；多个是中文习惯或情绪过头。", fix:"保留一个"},
+
+    // —— 《白银之城》库拉蒂 PV 示例：现代美式口语 vs 维多利亚英式 ——
+    {re:/\bhop on\b/gi, kind:"REG", sev:"MAJOR", name:"hop on（现代口语）", why:"『快上来』的现代口语。骑士喊人上马，维多利亚语域用 Mount up / Climb up / Get up behind me 更像那个时代。", fix:"Mount up / Climb up"},
+    {re:/\bwhat in the world\b/gi, kind:"REG", sev:"MINOR", name:"what in the world（偏现代）", why:"19 世纪也有用例，但现代口语感更强。要稳一点用 What on earth；按项目语域定调，别一律算错。", fix:"What on earth（可选）"},
+    {re:/\bme\s+(?:sitting|standing|riding|thinking|looking)\b/gi, kind:"REG", sev:"MINOR", name:"Me + 分词（口语省略）", why:"『Me sitting on a horse…』是口语省略句，现代感强。正式/时代语域写 I'm sitting… / I shall sit…。", fix:"I'm sitting…"},
+    {re:/\bjust calm down\b/gi, kind:"REG", sev:"MINOR", name:"just calm down（现代安抚语）", why:"现代口语。维多利亚语域可用 Calm yourself / Steady / Compose yourself。", fix:"Calm yourself / Steady"},
+    {re:/\bshe can handle it\b/gi, kind:"REG", sev:"MINOR", name:"handle it（现代习语）", why:"现代美式习语。时代语域可用 She can manage / She'll manage。", fix:"She can manage"},
+    {re:/\bSilvernia\b/g, kind:"GLOSS", sev:"MAJOR", name:"Silvernia（中文原文无此名）", why:"中文原文只有『白銀城』（城市），英文多出一个地域名 Silvernia。需核对世界观是否真有此地名；没有就是译者加设定。", fix:"核对后统一：Silver City / the city of silver"},
+    {re:/\bGratia\b/g, kind:"GLOSS", sev:"CRITICAL", name:"Gratia（与中文名不一致）", why:"中文角色名是『库拉蒂』，英文作 Gratia。专名不一致是本地化大忌，必须核对官方英文名——也可能这里根本是另一个角色。", fix:"核对官方英文名后统一"}
+  ];
+
+  // 英美拼写混用（同一批文本里两种写法都出现）——跨行一致性，LQA 高频问题
+  var VARIANTS = [
+    ["color","colour"], ["organize","organise"], ["center","centre"], ["theater","theatre"],
+    ["realize","realise"], ["recognize","recognise"], ["traveling","travelling"], ["gray","grey"],
+    ["jewelry","jewellery"], ["tire","tyre"], ["curb","kerb"], ["airplane","aeroplane"],
+    ["defense","defence"], ["offense","offence"], ["program","programme"], ["catalog","catalogue"],
+    ["dialog","dialogue"], ["mustache","moustache"], ["pajamas","pyjamas"], ["plow","plough"],
+    ["skeptic","sceptic"], ["aluminum","aluminium"], ["mom","mum"], ["jail","gaol"]
+  ];
+
+  // 需要区分大小写/避免误报的规则：对这些词做"边界 + 语境"检查而不是简单正则
+  var CONTEXT_WORDS = [
+    {re:/\bcab\b/gi, sev:"MINOR", name:"cab（伦敦语境）", why:"伦敦出租车说 cab 正确；但 cab driver 应为 cabman。", fix:"cab 可保留"},
+    {re:/\bflat\b/gi, sev:"MINOR", name:"flat（英式=公寓）", why:"英式 flat 正确；注意别与「平的」混淆。", fix:"保留"},
+    {re:/\bpub\b/gi, sev:"MINOR", name:"pub（英式酒馆）", why:"1890s 伦敦酒馆多用 public house / tavern / gin palace，pub 偏晚。", fix:"public house / tavern"},
+    {re:/\bconstable\b/gi, sev:"MINOR", name:"constable（英式警衔）", why:"英式警衔正确：constable / sergeant / inspector / chief inspector。", fix:"保留"}
+  ];
+
+  var KIND_LABEL = {AME:"美式用词", REG:"现代语域", ANA:"时代错置", SPELL:"英式拼写", PUNCT:"本地化规范", GLOSS:"术语不一致", UK:"英式用词", MT:"机翻腔", TEXT:"文本完整性", FMT:"格式/占位符", BI:"中英对照"};
+
+  function esc(s){ return s.replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+
+  // 提取占位符（{0} / {name} / %s / %1$s / <b> / \n），归一化后排序
+  function phList(s){
+    var re = /\{\s*[A-Za-z0-9_]+\s*\}|%\d+\$?[sdif]|%[sdif]|<\/?[A-Za-z][A-Za-z0-9]*[^<>]*>|\\n/g;
+    var arr = [], m;
+    while ((m = re.exec(s)) !== null) arr.push(m[0].replace(/\s/g, "").toLowerCase());
+    return arr.sort();
+  }
+  // 提取阿拉伯数字（去掉占位符里的数字），排序
+  function digitList(s){
+    var t = s.replace(/\{[^}]*\}/g, " ").replace(/%\d*\$?[sdif]/g, " ");
+    return (t.match(/\d+/g) || []).sort();
+  }
+
+  // 判断是不是"字幕/台词"形态：多行、每行短
+  function looksLikeSubtitles(t){
+    var ls = t.split(/\r?\n/).filter(function(x){ return x.trim(); });
+    if (ls.length < 3) return false;
+    var total = ls.reduce(function(a,x){ return a + x.length; }, 0);
+    return total / ls.length < 60;
+  }
+
+  function runCheck(){
+    var text = document.getElementById("inp").value;
+    var subs = looksLikeSubtitles(text);
+    var strict = document.getElementById("strict").checked;
+    var usOnly = document.getElementById("usspell").checked;
+    var out = [];
+    var previewHtml = esc(text);
+
+    // 规则匹配
+    RULES.forEach(function(r){
+      if (usOnly && r.kind !== "SPELL" && r.kind !== "AME") return;
+      // 字幕模式：省略号、连用标点是字幕排版习惯，不作为问题
+      if (subs && (r.name.indexOf("三个点") === 0 || r.name === "连续感叹号/问号")) return;
+      r.re.lastIndex = 0;
+      var m;
+      while ((m = r.re.exec(text)) !== null) {
+        out.push({start:m.index, end:m.index+m[0].length, text:m[0], rule:r});
+        if (m[0].length === 0) r.re.lastIndex++;
+      }
+    });
+
+    // 英美拼写混用（跨行一致性，只报一条，不定位）
+    if (!usOnly) {
+      VARIANTS.forEach(function(p){
+        var a = new RegExp("\\b" + p[0], "i");
+        var b = new RegExp("\\b" + p[1], "i");
+        if (a.test(text) && b.test(text)) {
+          out.push({start:-1, end:-1, text:"", rule:{kind:"GLOSS", sev:"MAJOR",
+            name:"英美拼写混用：" + p[0] + " / " + p[1],
+            why:"同一批文本里两种写法都出现，玩家会看到前后不一致。",
+            fix:"统一为英式 " + p[1]}});
+        }
+      });
+    }
+
+    // 上下文词（只提示，不标红）
+    CONTEXT_WORDS.forEach(function(r){
+      if (usOnly) return;
+      r.re.lastIndex = 0;
+      var m;
+      while ((m = r.re.exec(text)) !== null) {
+        out.push({start:m.index, end:m.index+m[0].length, text:m[0], rule:r, context:true});
+        if (m[0].length === 0) r.re.lastIndex++;
+      }
+    });
+
+    // 术语表
+    var glossLines = document.getElementById("gloss").value.split(/\r?\n/);
+    glossLines.forEach(function(line){
+      var m = line.match(/^\s*(.+?)\s*=\s*(.+?)\s*$/);
+      if (!m) return;
+      var en = m[1], zh = m[2];
+      var re = new RegExp("\\b" + en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "gi");
+      var found = false, mm;
+      while ((mm = re.exec(text)) !== null) {
+        found = true;
+        if (mm[0] !== en) {
+          out.push({start:mm.index, end:mm.index+mm[0].length, text:mm[0], rule:{kind:"GLOSS", sev:"MAJOR", name:"术语大小写/形式不一致：" + en, why:"术语表规定 " + en + "（" + zh + "），此处写作 " + mm[0] + "。", fix:en}});
+        }
+      }
+      if (!found) {
+        out.push({start:-1, end:-1, text:"", rule:{kind:"GLOSS", sev:"MINOR", name:"术语未出现：" + en, why:"本段没有出现术语表词条 " + en + "（" + zh + "）。如果本段本该提到它，可能被漏译/换词。", fix:en}});
+      }
+    });
+
+    // ===== 双语对照（中文列 vs 英文列，逐行） =====
+    var biMode = document.getElementById("bimode").checked;
+    var cnText = document.getElementById("cn").value;
+    if (biMode && cnText.trim()) {
+      var cnLines = cnText.split(/\r?\n/);
+      var enLines = text.split(/\r?\n/);
+      var lineOffs = [], accOff = 0;
+      enLines.forEach(function(l){ lineOffs.push(accOff); accOff += l.length + 1; });
+
+      function biPush(sev, name, why, fix, lineNo, enText){
+        out.push({start:-1, end:-1, text:enText || "", line:lineNo, lineStart:lineOffs[lineNo-1] || 0,
+                  rule:{kind:"BI", sev:sev, name:name, why:why, fix:fix}});
+      }
+
+      if (cnLines.length !== enLines.length) {
+        out.push({start:-1, end:-1, text:"", rule:{kind:"BI", sev:"CRITICAL", name:"行数不对齐",
+          why:"中文 " + cnLines.length + " 行、英文 " + enLines.length + " 行。逐行比对必须一一对应，否则后面全部错位。",
+          fix:"把两列对齐后再检查"}});
+      }
+
+      var nline = Math.min(cnLines.length, enLines.length);
+      for (var li = 0; li < nline; li++) {
+        var cn = cnLines[li], en = enLines[li], lineNo = li + 1;
+        if (cn.trim() && !en.trim()) {
+          biPush("CRITICAL", "漏译：中文有、英文空", "第 " + lineNo + " 行中文有内容，英文为空。", "补上译文", lineNo, "");
+          continue;
+        }
+        if (!cn.trim() && en.trim()) {
+          biPush("MINOR", "英文有、中文空", "第 " + lineNo + " 行中文为空，可能多了一行或行序错位。", "核对行序", lineNo, en);
+          continue;
+        }
+        if (!cn.trim() && !en.trim()) continue;
+
+        var pc = phList(cn), pe = phList(en);
+        if (pc.join("|") !== pe.join("|")) {
+          biPush("CRITICAL", "占位符不匹配",
+            "中文：" + (pc.join(" ") || "无") + "；英文：" + (pe.join(" ") || "无") + "。占位符缺失/多出会运行时报错或把 {0} 显示给玩家。",
+            "对齐占位符", lineNo, en);
+        }
+
+        var dc = digitList(cn), de = digitList(en);
+        if (dc.join(",") !== de.join(",")) {
+          biPush("MAJOR", "数字不一致",
+            "中文：" + (dc.join(" ") || "无") + "；英文：" + (de.join(" ") || "无") + "。金额/数量/时间最容易译错。",
+            "核对数字", lineNo, en);
+        }
+
+        var cnLen = cn.replace(/\s/g, "").length, enLen = en.replace(/\s/g, "").length;
+        if (cnLen >= 2 && enLen > 0) {
+          var ratio = enLen / cnLen;
+          if (ratio < 1.0) {
+            biPush("MAJOR", "英文过短，疑似漏译/删减", "英文字符数只有中文的 " + ratio.toFixed(1) + " 倍（一般 1.5–2.5 倍），可能漏了半句。", "对照中文补全", lineNo, en);
+          } else if (ratio > 4.0) {
+            biPush("MINOR", "英文过长，UI 可能撑破", "英文字符数是中文的 " + ratio.toFixed(1) + " 倍（一般 1.5–2.5 倍）。", "精简或向 UI 确认余量", lineNo, en);
+          }
+        }
+      }
+    }
+
+    // 去重（同一位置同一规则）
+    var seen = {}, uniq = [];
+    out.forEach(function(o){
+      var k = o.start + ":" + o.end + ":" + (o.line || 0) + ":" + (o.rule.name||"");
+      if (seen[k]) return; seen[k] = 1; uniq.push(o);
+    });
+    // 去掉被更长命中覆盖的短命中（如 "due to the fact that" 里的 "the fact that"）
+    uniq.sort(function(a,b){ return a.start - b.start || (b.end-b.start) - (a.end-a.start); });
+    var kept = [];
+    uniq.forEach(function(o){
+      if (o.start < 0) { kept.push(o); return; }
+      for (var i = 0; i < kept.length; i++) {
+        var c = kept[i];
+        if (c.start >= 0 && c.start <= o.start && c.end >= o.end && (c.end - c.start) > (o.end - o.start)) return;
+      }
+      kept.push(o);
+    });
+    uniq = kept;
+    // 只看 MAJOR/CRITICAL
+    if (strict) uniq = uniq.filter(function(o){ return o.rule.sev !== "MINOR"; });
+
+    // 统计
+    var counts = {CRITICAL:0, MAJOR:0, MINOR:0};
+    uniq.forEach(function(o){ if (o.rule.sev) counts[o.rule.sev]++; });
+    var total = counts.CRITICAL + counts.MAJOR + counts.MINOR;
+    document.getElementById("stat").innerHTML = "共 <b>" + total + "</b> 条：<span class='sev CRITICAL'>CRITICAL " + counts.CRITICAL + "</span> <span class='sev MAJOR'>MAJOR " + counts.MAJOR + "</span> <span class='sev MINOR'>MINOR " + counts.MINOR + "</span>";
+
+    // 预览高亮（从后往前替换，避免偏移）
+    var sorted = uniq.filter(function(o){ return o.start >= 0; }).sort(function(a,b){ return b.start - a.start; });
+    sorted.forEach(function(o){
+      var before = previewHtml.slice(0, o.start);
+      var mid = esc(text.slice(o.start, o.end));
+      var after = previewHtml.slice(o.start + (o.end - o.start));
+      previewHtml = before + "<mark data-sev='" + o.rule.sev + "'>" + mid + "</mark>" + after;
+    });
+    document.getElementById("preview").innerHTML = previewHtml || "<span class='muted'>（空）</span>";
+
+    // 列表（带行号，点击可定位到输入框对应行）
+    var listHtml = "";
+    uniq.sort(function(a,b){ return a.start - b.start; });
+    uniq.forEach(function(o){
+      var ln = -1, lnOff = -1;
+      if (o.start >= 0) {
+        ln = 1;
+        for (var i = 0; i < o.start; i++) { if (text.charAt(i) === "\n") ln++; }
+        lnOff = o.start;
+      } else if (o.line) {
+        ln = o.line;
+        lnOff = o.lineStart || 0;
+      }
+      var lnHtml = ln > 0
+        ? "<span class='ln' data-ln='" + ln + "' data-off='" + lnOff + "' title='点击定位到第 " + ln + " 行'>L" + ln + "</span>"
+        : "";
+      listHtml += "<div class='issue'><div class='head'>" + lnHtml +
+        "<span class='sev " + o.rule.sev + "'>" + o.rule.sev + "</span>" +
+        "<span class='tag'>" + (KIND_LABEL[o.rule.kind]||o.rule.kind) + "</span>" +
+        "<b>" + esc(o.text || o.rule.name) + "</b></div>" +
+        "<div class='why'>" + (o.text ? "<b>" + esc(o.rule.name) + "</b> — " : "") + esc(o.rule.why) + "</div>" +
+        "<div class='fix'>→ " + esc(o.rule.fix) + "</div></div>";
+    });
+    document.getElementById("list").innerHTML = listHtml || "<div class='muted'>没有命中规则。注意：规则只覆盖高频问题，语境/语气仍需人工判断。</div>";
+  }
+
+  // 复制
+  document.getElementById("copy").onclick = function(){
+    var lines = [];
+    var issues = document.querySelectorAll("#list .issue");
+    issues.forEach(function(el){
+      lines.push(el.innerText.replace(/\n+/g, " | "));
+    });
+    var txt = lines.join("\n");
+    navigator.clipboard.writeText(txt).then(function(){
+      document.getElementById("copymsg").textContent = "已复制 " + lines.length + " 条";
+      setTimeout(function(){ document.getElementById("copymsg").textContent = ""; }, 2000);
+    }, function(){
+      document.getElementById("copymsg").textContent = "复制失败，请手动选中";
+    });
+  };
+
+  // 《白银之城》库拉蒂 PV 官方英文字幕（YouTube 官方 CC，非自动生成）
+  var SAMPLE = [
+    'In Silvernia, during Her Majesty\'s holy reign,',
+    'there served a fellowship of knights... the Order of the Tide.',
+    'Detective, help! Heeeelp—!',
+    'What in the world...!?',
+    'Just calm down, will you...',
+    'I—I\'m done for!',
+    'I broke the Queen\'s picture!',
+    'I see.',
+    'You ruined the painting of the knights',
+    'and the Queen wants a new one with the same "chivalric" air...',
+    'What does "chivalry" even look like?',
+    'Like the values you stand for as a knight.',
+    'You should know better than I.',
+    'So! Me sitting on a horse looking cool!',
+    'No.',
+    'Then no horse! Just me!',
+    'Is this how rabbits think?',
+    'Have you considered losing the horse?',
+    'Monsters!? Here I come!',
+    'Harpies are attacking!',
+    'Hop on!',
+    'What? We\'re fighting them in the skies!?',
+    'Hold tight—',
+    'the wind\'s strong...!',
+    'We\'ll cut them off!',
+    '...Alright!',
+    'There\'s no end to them!',
+    'I\'ll evacuate the civilians!',
+    'Leave—them—to—me!',
+    'This way!',
+    'Move!',
+    'Wait, you...',
+    'Shouldn\'t we help her?',
+    'She can handle it.',
+    'She may seem clumsy',
+    'but in battle...',
+    'Come forth, Royal Lance—',
+    'Glorious Aglaea!',
+    'And thus,',
+    'our bunny knight won both renown,',
+    'respect,',
+    'and a conveniently "chivalric" painting for her troubles...',
+    'It\'s "Gratia", of the Argent Knights!'
+  ].join("\n");
+
+  document.getElementById("run").onclick = runCheck;
+  document.getElementById("sample").onclick = function(){
+    document.getElementById("inp").value = SAMPLE;
+    runCheck();
+  };
+  var SAMPLE_BI_CN = "你终于来了，侦探。\n把黄铜钥匙{0}放在桌上。\n码头有三个人在等你。\n我在贝尔街见过他。\n今晚 10 点，老地方。";
+  var SAMPLE_BI_EN = "You've finally come, Detective.\nPlace the brass key on the table.\nThree men are waiting for you at the docks.\n\nTen o'clock tonight. The usual place, then.";
+
+  document.getElementById("bimode").onchange = function(){
+    document.getElementById("cnwrap").style.display = this.checked ? "" : "none";
+  };
+  document.getElementById("sampleBi").onclick = function(){
+    document.getElementById("bimode").checked = true;
+    document.getElementById("cnwrap").style.display = "";
+    document.getElementById("cn").value = SAMPLE_BI_CN;
+    document.getElementById("inp").value = SAMPLE_BI_EN;
+    runCheck();
+  };
+
+  document.getElementById("clear").onclick = function(){
+    document.getElementById("inp").value = "";
+    document.getElementById("cn").value = "";
+    document.getElementById("preview").innerHTML = "";
+    document.getElementById("list").innerHTML = "";
+    document.getElementById("stat").textContent = "尚未检查。";
+  };
+  // 批量模式：点结果里的 L 行号，跳回输入框对应行
+  document.getElementById("list").addEventListener("click", function(e){
+    var t = e.target;
+    if (!t || !t.classList || !t.classList.contains("ln")) return;
+    var off = parseInt(t.getAttribute("data-off"), 10);
+    if (isNaN(off) || off < 0) return;
+    var ta = document.getElementById("inp");
+    ta.focus();
+    ta.setSelectionRange(off, off);
+    var lineIdx = ta.value.slice(0, off).split("\n").length - 1;
+    var lh = parseFloat(getComputedStyle(ta).lineHeight);
+    if (!lh || isNaN(lh)) lh = 20;
+    ta.scrollTop = Math.max(0, lineIdx * lh - lh * 2);
+  });
+  document.getElementById("inp").addEventListener("keydown", function(e){
+    if ((e.ctrlKey||e.metaKey) && e.key === "Enter") { e.preventDefault(); runCheck(); }
+  });
+  document.getElementById("cn").addEventListener("keydown", function(e){
+    if ((e.ctrlKey||e.metaKey) && e.key === "Enter") { e.preventDefault(); runCheck(); }
+  });
+})();
+</script>
+</body>
+</html>

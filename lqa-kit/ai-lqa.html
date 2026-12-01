@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LQA 全查提示词</title>
+<style>
+  :root {
+    --bg:#0e1116; --panel:#151a22; --line:#2a3240; --text:#dbe2ec; --muted:#8b97a8;
+    --accent:#4fd1c5; --warn:#e0b341;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:28px 18px 60px; background:var(--bg); color:var(--text);
+         font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
+  .wrap { max-width:880px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  .sub { color:var(--muted); font-size:13.5px; margin-bottom:16px; }
+  .warn { border:1px solid #5a4a22; background:#241d0f; color:var(--warn);
+          border-radius:8px; padding:9px 12px; font-size:13px; margin-bottom:18px; }
+  .bar { display:flex; gap:10px; align-items:center; margin-bottom:10px; }
+  button { font:inherit; padding:8px 18px; border-radius:6px; border:1px solid var(--accent);
+           background:var(--accent); color:#08110f; font-weight:600; cursor:pointer; }
+  #status { font-size:12.5px; color:var(--muted); }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:8px;
+        padding:16px; white-space:pre-wrap; word-break:break-word; margin:0;
+        font:13.5px/1.8 Consolas,"Courier New",monospace; color:#cfd8e3; }
+  .tip { color:var(--muted); font-size:12.5px; margin-top:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>LQA 全查提示词</h1>
+  <div class="sub">复制这一段，粘进任何 AI 对话；把中文、英文贴到末尾标好的位置，发送。就这三步。</div>
+  <div class="warn">⚠ 只贴你有权外发的文本。公司未上线的内容，先确认能不能出内网。</div>
+
+  <div class="bar">
+    <button id="copy">复制这段</button>
+    <span id="status"></span>
+  </div>
+
+  <pre id="p">你是资深游戏本地化 LQA 审校，审的是维多利亚时代审美、蒸汽朋克架空都市背景的侦探游戏（参考《白银之城》），英式英语，不是美式。语言分寸参考维多利亚晚期：柯南·道尔能写、现代玩家能读，不要写成现代美剧；但这是架空世界，不要拿真实伦敦的史实、地名或事件去卡它。
+
+任务：通读下面这段文本，按下面的层次检查，输出问题清单。先整段理解，再逐条报；不要逐词挑错，不要重写全文。
+
+先判断类型：这段是直译型（基本逐句对应中文）还是改写型（为英文节奏、笑点、口吻重写过）？用一句话说明判断依据，再按对应标准查。
+
+两种都查：
+1. 逻辑一致性：前后矛盾、因果断裂、指代不明、已经说过的事被当成新信息再次出现。
+2. 专名与称谓：人名/地名/组织/称号/头衔/货币/称呼是否统一；称号不要写成组织。
+3. 人物口吻：这句话像不像这个人、对谁说的；阶级、教养、场合是否对。
+4. 语域与时代：现代美式、网络语、时代错置；目标是「柯南·道尔能写、现代玩家能读」。
+
+直译型加查（逐条对中文）：
+5. 信息增减：英文相对中文多说了什么、少说了什么；新增设定（新地名/新关系/新规则）必须标出。
+
+改写型加查：
+A 设定一致性：与已知设定、前文是否矛盾（时间、地点、人物关系、组织、事件顺序）。
+B 线索完整性：玩家从英文里还能不能推出和中文版一样的结论；线索有没有被改没、改弱、挪到别处，或者被提前说破。侦探题材线索被弄丢或提前说破，一律 Critical。
+C 信息增减：新增的信息是否越权（凭空发明世界观、新设定、新人物关系）；丢掉的信息是否影响理解或后续剧情。
+D 人物口吻：改写后这个人还像不像这个人（身份、阶级、年龄、和对方的关系）。
+E 语域与时代：维多利亚英式；禁现代美式、网络语、时代错置。
+F 跨语言一致：和中/其它语言版本不同，是有意改写，还是事实变了。
+改写型允许改写，不要求直译；要区分「改得好」和「改错了」。
+
+输出格式：Markdown 表格
+| 行号 | 原文片段 | 问题 | 层 | 严重度 | 建议改法 |
+|---|---|---|---|---|---|
+
+严重度定义：Critical = 逻辑矛盾 / 专名错 / 新增设定；Major = 口吻错 / 信息丢失；Minor = 语域小词、标点。
+
+只报你能指出具体证据的问题；不确定的标「待核」，不要猜。不要输出与文本无关的话。
+
+中文原文：
+（把中文贴在这里，一行一句）
+
+英文译文（L 开头为行号；没有行号就按顺序标）：
+（把英文贴在这里，一行一句）</pre>
+
+  <div class="tip">页面不联网、不上传任何东西，只做一件事：把这段文字放进剪贴板。</div>
+</div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  function setStatus(s){ $("status").textContent = s; }
+  function fallback(t){
+    var ta = document.createElement("textarea");
+    ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); setStatus("已复制（兼容模式）。"); }
+    catch(e){ setStatus("复制失败，请手动选中文字复制。"); }
+    document.body.removeChild(ta);
+  }
+  $("copy").onclick = function(){
+    var t = $("p").textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(function(){ setStatus("已复制，去粘到 AI 里。"); },
+                                            function(){ fallback(t); });
+    } else { fallback(t); }
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>任务级重音规划器 · 侦探线 / 中英双语</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2b3140;
+    --text:#e6e9ef; --muted:#8b93a5; --accent:#e0b25a; --accent2:#6fb3ff;
+    --crit:#ff6b6b; --major:#ffb454; --minor:#9ecbff; --ok:#7ee2a8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{padding:18px 24px 12px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#151922,#0f1115)}
+  header h1{margin:0;font-size:19px;letter-spacing:.5px}
+  header p{margin:6px 0 0;color:var(--muted);font-size:12.5px}
+  main{max-width:1280px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-template-columns:minmax(380px,460px) 1fr;gap:16px;align-items:start}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+  h2{font-size:14px;margin:0 0 10px;color:var(--accent);font-weight:600;letter-spacing:.3px}
+  textarea{width:100%;min-height:420px;background:#0c0e12;color:var(--text);border:1px solid var(--line);
+           border-radius:8px;padding:10px 12px;font:13px/1.75 Consolas,"Microsoft YaHei",monospace;resize:vertical}
+  textarea:focus{outline:none;border-color:var(--accent)}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;
+         padding:6px 12px;cursor:pointer;font-size:13px}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:#3a2f18;border-color:#7a5f2a;color:#ffd88a}
+  .muted{color:var(--muted);font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #232833;vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:11.5px;letter-spacing:.4px}
+  td.id{color:var(--muted);font-size:11.5px;white-space:nowrap}
+  td.who{white-space:nowrap;color:#c9d3e5}
+  .hi{color:#ffd88a;font-weight:700;background:#3a2f18;border-radius:3px;padding:0 2px}
+  .hi2{color:#ffd88a;text-decoration:underline;text-underline-offset:3px}
+  .e{color:#9ecbff}
+  .tag{display:inline-block;font-size:11px;padding:0 5px;border-radius:3px;border:1px solid var(--line);color:var(--muted);margin-right:4px}
+  .tag.crit{color:#ffb0b0;border-color:#6b2b2b;background:#2a1616}
+  .tag.major{color:#ffd88a;border-color:#7a5f2a;background:#3a2f18}
+  .tag.ok{color:#9fe8bf;border-color:#2b5f3f;background:#16281e}
+  .note{border-radius:6px;padding:8px 12px;margin:6px 0;font-size:12.5px;border:1px solid #232833;border-left-width:3px;background:#141821;color:#c3cbdb}
+  .note.crit{border-left-color:var(--crit)}
+  .note.major{border-left-color:var(--major)}
+  .note.info{border-left-color:var(--accent2)}
+  code{background:#0c0e12;border:1px solid #232833;border-radius:4px;padding:0 4px;font-size:12px}
+  pre{background:#0c0e12;border:1px solid #232833;border-radius:8px;padding:10px 12px;overflow:auto;
+      font:12px/1.7 Consolas,monospace;color:#c3cbdb;margin:8px 0 0}
+  .k{color:#e0b25a}
+  @media(max-width:980px){main{grid-template-columns:1fr} textarea{min-height:300px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>任务级重音规划器 <span class="muted" style="font-weight:400;font-size:12px">· 侦探线 / 中英双语 / 通盘信息结构</span></h1>
+  <p>输入整条任务的事实、角色和全部台词。工具按"首次出现 = 新信息 = 重读，重复出现 = 旧信息 = 弱读"的规则，通盘给出每一句该重读哪里、哪里是线索、哪里有剧透风险。</p>
+</header>
+
+<main>
+  <div>
+    <section class="card">
+      <h2>任务文本</h2>
+      <textarea id="inp" spellcheck="false"></textarea>
+      <div class="row">
+        <button class="primary" id="run">通盘分析 (Ctrl+Enter)</button>
+        <button id="sample">载入侦探示例</button>
+        <button id="brief">复制简报</button>
+        <span class="muted" id="msg"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>格式（三节，井号开头）</h2>
+<pre><span class="k"># 事实</span>
+凶手 = 管家 / the butler
+凶器 = 黄铜烛台 [秘密]
+时间 = 九点
+
+<span class="k"># 角色</span>
+管家 = 说谎
+女仆 = 目击
+
+<span class="k"># 台词</span>
+管家: 九点的时候，我一个人在书房。
+侦探: 九点？你确定是九点吗？
+女仆: 我听见书房有响声……大概十点。</pre>
+      <div class="muted" style="margin-top:8px">
+        · 事实值里写 <code>[秘密]</code> 表示"反转才揭晓"，工具会查剧透。<br>
+        · 值里用 <code>/</code> 分隔中英别名，英文台词也能匹配。<br>
+        · 角色特征写 <code>说谎</code>，工具会给"回避式重音"建议。<br>
+        · 台词行 <code>角色: 台词</code>，行首可加 ID：<code>S01 管家: …</code>
+      </div>
+    </section>
+  </div>
+
+  <div>
+    <section class="card">
+      <h2>通盘信息图</h2>
+      <div id="map"><span class="muted">还没有分析。点右上「载入侦探示例」。</span></div>
+    </section>
+
+    <section class="card">
+      <h2>逐行重音建议</h2>
+      <div id="lines"><span class="muted">—</span></div>
+    </section>
+
+    <section class="card">
+      <h2>风险与线索</h2>
+      <div id="warn"><span class="muted">—</span></div>
+    </section>
+  </div>
+</main>
+
+<script>
+(function(){
+"use strict";
+var esc = function(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); };
+
+var FUNC = new Set(("a an the of in on at to for with by from into onto upon about after before under over through " +
+  "between among against without within during since until till across along behind beyond near off out up down " +
+  "and or but nor so yet because if unless though although while when where as than that whether " +
+  "i you he she it we they me him her us them my your his its our their mine yours hers ours theirs " +
+  "myself yourself himself herself itself ourselves themselves this these those who whom whose which what " +
+  "am is are was were be been being do does did have has had will would shall should can could may might").split(" "));
+var NEG  = new Set("not never no none nothing nobody nowhere neither cannot".split(" "));
+var EMPH = new Set("only even just exactly actually really absolutely certainly definitely simply merely especially particularly must always".split(" "));
+var CN_FOCUS = ["不是","而是","才","就","只","都","也","还","已经","竟然","居然","其实","反而","偏偏","正是","确定","真的","到底","究竟"];
+
+var ENT_TYPE = { "凶手":"人", "帮凶":"人", "受害者":"人", "嫌疑人":"人",
+                 "凶器":"物", "物证":"物", "线索":"物", "时间":"时", "地点":"地" };
+
+// 中英槽位统一
+var SLOT_ALIAS = { "culprit":"凶手", "murderer":"凶手", "killer":"凶手", "真凶":"凶手",
+                   "accomplice":"帮凶", "victim":"受害者", "suspect":"嫌疑人",
+                   "weapon":"凶器", "clue":"物证", "evidence":"物证",
+                   "time":"时间", "place":"地点", "location":"地点" };
+
+var EN_NUM = {one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+
+function tokenizeEN(s){
+  var re = /[A-Za-z]+(?:['’][A-Za-z]+)*|\d+(?:[.,]\d+)*|\s+|[^\s]/g, out = [], m;
+  while ((m = re.exec(s)) !== null){
+    out.push({raw:m[0], start:m.index, end:m.index+m[0].length,
+              kind:/^\s+$/.test(m[0]) ? "sp" : (/^[A-Za-z0-9]/.test(m[0]) ? "word" : "punct")});
+  }
+  return out;
+}
+
+function isCJK(s){ return /[\u4e00-\u9fa5]/.test(s); }
+
+// ---------- 解析 ----------
+function parseQuest(text){
+  var q = {facts:[], chars:[], lines:[]}, cur = null;
+  text.split(/\r?\n/).forEach(function(raw){
+    var l = raw.trim();
+    if (!l || /^\/\//.test(l)) return;
+    var h = l.match(/^#{1,3}\s*(.+)$/);
+    if (h){
+      if (/事实|案件|背景|设定/.test(h[1])) cur = "facts";
+      else if (/角色|人物/.test(h[1])) cur = "chars";
+      else if (/台词|对话|剧本/.test(h[1])) cur = "lines";
+      else cur = null;
+      return;
+    }
+    if (cur === "facts"){
+      var m = l.match(/^([^=＝]+)[=＝](.+)$/);
+      if (m){ q.facts.push(parseFact(m[1].trim(), m[2].trim())); }
+    } else if (cur === "chars"){
+      var m2 = l.match(/^([^=＝]+)[=＝](.+)$/);
+      if (m2){ q.chars.push({name:m2[1].trim(), traits:m2[2].trim()}); }
+    } else if (cur === "lines"){
+      q.lines.push(parseLine(l));
+    }
+  });
+  return q;
+}
+
+function parseFact(slot, val){
+  var secret = /\[(秘密|secret|剧透)\]/i.test(val);
+  val = val.replace(/\[(秘密|secret|剧透)\]/gi, "").trim();
+  var canon = SLOT_ALIAS[slot.toLowerCase()] || SLOT_ALIAS[slot] || slot;
+  var aliases = val.split(/\s*\/\s*/).map(function(x){return x.trim();}).filter(Boolean);
+  return {slot:canon, value:aliases[0] || val, aliases:aliases, secret:secret, type:ENT_TYPE[canon] || "其他"};
+}
+
+function parseLine(l){
+  var m = l.match(/^(?:([A-Za-z]?\d+[A-Za-z0-9_.\-]*)\s+)?([^:：]{1,24})[:：]\s*(.+)$/);
+  if (m) return {id:m[1] || "", who:m[2].trim(), text:m[3].trim()};
+  return {id:"", who:"", text:l};
+}
+
+// ---------- 实体匹配 ----------
+function buildEntities(q){
+  var ents = [];
+  q.facts.forEach(function(f){
+    f.aliases.forEach(function(a){ ents.push({alias:a, slot:f.slot, value:f.value, secret:f.secret, type:f.type}); });
+  });
+  q.chars.forEach(function(c){ ents.push({alias:c.name, slot:"角色", value:c.name, secret:false, type:"人", traits:c.traits}); });
+  ents.sort(function(a,b){ return b.alias.length - a.alias.length; });
+  return ents;
+}
+
+function findMentions(text, ents){
+  var hits = [], low = text.toLowerCase();
+  ents.forEach(function(e){
+    var needle = e.alias.toLowerCase(), idx = 0, n = 0;
+    while (n < 20 && (idx = low.indexOf(needle, idx)) >= 0){
+      hits.push({start:idx, end:idx+needle.length, ent:e});
+      idx += needle.length; n++;
+    }
+  });
+  hits.sort(function(a,b){ return (b.end-b.start)-(a.end-a.start); });
+  var chosen = [];
+  hits.forEach(function(h){
+    var overlap = chosen.some(function(c){ return h.start < c.end && h.end > c.start; });
+    if (!overlap) chosen.push(h);
+  });
+  chosen.sort(function(a,b){ return a.start-b.start; });
+  return chosen;
+}
+
+// ---------- 单行分析 ----------
+function enLastContent(text){
+  var toks = tokenizeEN(text), last = null, firstSeen = false;
+  toks.forEach(function(t){
+    if (t.kind !== "word") return;
+    var w = t.raw.toLowerCase().replace(/’/g,"'");
+    var cls = /^\d/.test(w) ? "num" : NEG.has(w) ? "neg" : EMPH.has(w) ? "emph" : FUNC.has(w) ? "func" : "content";
+    if (/^[A-Z]/.test(t.raw) && firstSeen) cls = "prop";
+    firstSeen = true;
+    t.cls = cls;
+    if (cls !== "func") last = t;
+  });
+  return last;
+}
+
+function enContrast(text){
+  var lows = text.toLowerCase(), spans = [];
+  function addWord(w){
+    var toks = tokenizeEN(text), prev = 0;
+    toks.forEach(function(t){
+      if (t.kind === "word" && t.raw.toLowerCase() === w && t.start >= prev){
+        spans.push({start:t.start, end:t.end});
+        prev = t.end;
+      }
+    });
+  }
+  if (/\bnot\b[\s\S]*\bbut\b/.test(lows) || /\brather\s+than\b/.test(lows)){
+    var toks = tokenizeEN(text), ws = toks.filter(function(t){ return t.kind==="word"; });
+    ws.forEach(function(t){
+      var w = t.raw.toLowerCase();
+      if (["not","but","rather","than"].indexOf(w) >= 0 || FUNC.has(w)) return;
+      if (w === "the") return;
+      // 只标 not/but 两侧最近的实词，交给调用方按句法近邻处理
+    });
+  }
+  return spans;
+}
+
+function cnClauses(text){
+  return text.split(/(?<=[，。！？；：…—])/).filter(function(x){ return x.trim(); });
+}
+
+function cnFocusSpan(text, mentions){
+  // 中文：优先标焦点结构词；没有就标最后一个小句里的实词段
+  var spans = [], used = false;
+  CN_FOCUS.forEach(function(w){
+    var idx = text.indexOf(w);
+    if (idx >= 0 && !used){ spans.push({start:idx, end:idx+w.length, label:w}); used = true; }
+  });
+  if (used) return spans;
+  var clauses = cnClauses(text);
+  if (!clauses.length) return spans;
+  var last = clauses[clauses.length-1];
+  var start = text.lastIndexOf(last);
+  var body = last.replace(/[，。！？；：…—\s]/g, "");
+  if (!body) return spans;
+  // 去掉句末语气词
+  var tail = body.replace(/[了吗呢吧啊呀嘛哦的]+$/, "");
+  if (!tail) tail = body;
+  var bstart = text.indexOf(tail, start);
+  if (bstart < 0) bstart = start;
+  spans.push({start:bstart, end:bstart+tail.length, label:tail});
+  return spans;
+}
+
+function analyzeQuest(q){
+  var ents = buildEntities(q);
+  var seen = {};           // 文本中首次出现
+  var speakerSeen = {};    // 角色首次开口
+  var speakerFirstLine = {};
+  var timeSeen = {};       // 已报过的时间矛盾
+  var count = {};          // value -> count
+  var rows = [], warns = [];
+  var charMap = {};
+  q.chars.forEach(function(c){ charMap[c.name] = c.traits; });
+
+  q.lines.forEach(function(line, li){
+    var t = line.text;
+    var mentions = findMentions(t, ents);
+    var lang = isCJK(t) ? "zh" : "en";
+    var newMentions = [], repeatMentions = [];
+    mentions.forEach(function(m){
+      var key = m.ent.value;
+      if (seen[key] === undefined){ seen[key] = li; newMentions.push(m); }
+      else repeatMentions.push(m);
+      count[key] = (count[key]||0) + 1;
+    });
+
+    // 时间说法与事实表不一致 → 线索/口误/误导
+    var timeFact = q.facts.filter(function(f){ return f.slot === "时间"; })[0];
+    var timeMism = [];
+    if (timeFact){
+      if (lang === "zh"){
+        var tm = t.match(/[一二三四五六七八九十百零两\d]{1,2}点/g) || [];
+        tm.forEach(function(x){
+          var ok = timeFact.aliases.some(function(a){ return x.indexOf(a) >= 0 || a.indexOf(x) >= 0; });
+          if (!ok && !timeSeen[x]){ timeSeen[x] = li; timeMism.push(x); }
+        });
+      } else {
+        var base = EN_NUM[String(timeFact.value).toLowerCase()];
+        if (base !== undefined){
+          tokenizeEN(t).forEach(function(tok){
+            if (tok.kind !== "word") return;
+            var w = tok.raw.toLowerCase();
+            var n = EN_NUM[w];
+            if (n === undefined || n === base || timeSeen[w]) return;
+            timeSeen[w] = li; timeMism.push(w);
+          });
+        }
+      }
+    }
+
+    // 焦点
+    var focus = [], reason = "", advice = "";
+    var secret = mentions.filter(function(m){ return m.ent.secret; })[0];
+    var keyEnt = mentions.filter(function(m){ return ["凶手","真凶","凶器","物证","时间","地点"].indexOf(m.ent.slot) >= 0; })[0];
+    var lie = charMap[line.who] && /说谎|隐瞒|撒谎|心虚|li(?:e|es|ar)|hides?|secretive/i.test(charMap[line.who]);
+    var speakerFirst = !!(line.who && charMap[line.who] !== undefined && !speakerSeen[line.who]);
+    if (speakerFirst){ speakerSeen[line.who] = true; speakerFirstLine[line.who] = li; }
+
+    if (lang === "zh"){
+      var contrastZh = [];
+      var cb = t.match(/不是([\s\S]{1,12}?)而是([\s\S]{1,12})/);
+      if (cb){
+        var i1 = t.indexOf(cb[1]), i2 = t.indexOf(cb[2]);
+        if (i1 >= 0) contrastZh.push({start:i1, end:i1+cb[1].length, label:cb[1]});
+        if (i2 >= 0) contrastZh.push({start:i2, end:i2+cb[2].length, label:cb[2]});
+      }
+      var cs = [];
+      CN_FOCUS.forEach(function(w){ var i = t.indexOf(w); if (i >= 0) cs.push({start:i, end:i+w.length, label:w}); });
+      if (contrastZh.length){ focus = contrastZh; reason = "对比结构（不是…而是）：两边都重读"; }
+      else if (newMentions.length){
+        var m0 = newMentions[0];
+        focus = [{start:m0.start, end:m0.end, label:m0.ent.value}];
+        reason = "「" + m0.ent.value + "」是首次出现的新信息，重音落在这里";
+      } else if (timeMism.length){
+        var ti = t.indexOf(timeMism[0]);
+        if (ti >= 0) focus = [{start:ti, end:ti+timeMism[0].length, label:timeMism[0]}];
+        reason = "「" + timeMism[0] + "」和前面说的对不上——矛盾点就是重音点";
+      } else if (cs.length){ focus = cs; reason = "焦点词（确定/真的/到底/才/就/只/都/也…）带重音"; }
+      else {
+        focus = cnFocusSpan(t, mentions);
+        reason = "没有新信息，按句末焦点处理（最后一小句的实词）";
+      }
+    } else {
+      var toks = tokenizeEN(t);
+      var contrast = [];
+      if (/\bnot\b[\s\S]*\bbut\b/i.test(t) || /\brather\s+than\b/i.test(t)){
+        var ws = toks.filter(function(x){ return x.kind === "word"; });
+        var bi = -1, ni = -1;
+        ws.forEach(function(x, i){ var w = x.raw.toLowerCase(); if (w === "but" && bi < 0) bi = i; if (w === "not" && ni < 0) ni = i; });
+        [ni, bi].forEach(function(i){
+          if (i < 0) return;
+          for (var d = 1; d < 4; d++){
+            var cand = ws[i+d];
+            if (cand && !FUNC.has(cand.raw.toLowerCase()) && !NEG.has(cand.raw.toLowerCase())){ contrast.push({start:cand.start, end:cand.end}); break; }
+          }
+        });
+      }
+      if (contrast.length){ focus = contrast; reason = "对比结构：not X but Y / rather than，两边都重读"; }
+      else if (newMentions.length){
+        var mm = newMentions[0];
+        focus = [{start:mm.start, end:mm.end}];
+        reason = "「" + mm.ent.value + "」首次出现，是新信息";
+      } else if (repeatMentions.length){
+        var lc0 = enLastContent(t);
+        if (lc0) focus = [{start:lc0.start, end:lc0.end}];
+        reason = "提到的都是旧信息，只剩句末焦点";
+      } else {
+        var lc = enLastContent(t);
+        if (lc) focus = [{start:lc.start, end:lc.end}];
+        reason = "默认句末焦点（最后一个实词）";
+      }
+    }
+
+    if (secret){
+      advice = "⚠ 秘密信息「" + secret.ent.value + "」出现在这行：确认它在反转之后，否则剧透";
+      warns.push({lv:"crit", li:li, text:"第 " + (li+1) + " 行提到了秘密「" + secret.ent.value + "」——确认这行在反转之后。"});
+    } else if (timeMism.length){
+      advice = "线索：时间「" + timeMism[0] + "」和前面说的对不上——重音放这里，玩家会记住这个矛盾";
+      warns.push({lv:"major", li:li, text:"第 " + (li+1) + " 行的时间「" + timeMism[0] + "」与事实表「" + timeFact.value + "」不一致——是线索、口误，还是故意误导？"});
+    } else if (/[？?]/.test(t) && repeatMentions.length){
+      advice = "追问：重音落在重复的「" + repeatMentions[0].ent.value + "」上——「我不信 / 再说一遍」的味道";
+    } else if (lie && keyEnt){
+      advice = "角色在说谎：这句是「可被推翻的说辞」，重音落在「" + keyEnt.ent.value + "」上，让玩家记住这个细节";
+    } else if (keyEnt && newMentions.length){
+      advice = "线索：新出现的「" + keyEnt.ent.value + "」要重读，最好落在句末";
+    } else if (repeatMentions.length && !newMentions.length){
+      advice = "旧信息：整句弱读，只留一个重音，别平均用力";
+    } else if (speakerFirst){
+      advice = "角色首次登场：名字可稍重读，之后各场弱读";
+    } else {
+      advice = "常规处理：按句末焦点，重音一个就够";
+    }
+
+    rows.push({line:line, li:li, mentions:mentions, focus:focus, reason:reason, advice:advice, lang:lang,
+               newMentions:newMentions, repeatMentions:repeatMentions, who:line.who});
+  });
+
+  // 信息图
+  var map = [], allVals = {};
+  Object.keys(seen).forEach(function(v){ allVals[v] = true; });
+  Object.keys(speakerFirstLine).forEach(function(v){ allVals[v] = true; });
+  Object.keys(allVals).forEach(function(v){
+    var fact = null;
+    q.facts.forEach(function(f){ if (f.value === v) fact = f; });
+    var a = seen[v] === undefined ? 1e9 : seen[v];
+    var b = speakerFirstLine[v] === undefined ? 1e9 : speakerFirstLine[v];
+    map.push({value:v, first:Math.min(a, b), count:count[v] || 0,
+              type: fact ? fact.type : "角色",
+              secret: fact ? fact.secret : false});
+  });
+  map.sort(function(a,b){ return a.first - b.first; });
+
+  return {q:q, ents:ents, rows:rows, warns:warns, map:map};
+}
+
+// ---------- 渲染 ----------
+function renderText(text, spans, lang){
+  spans = spans.slice().sort(function(a,b){ return a.start-b.start; });
+  var out = "", pos = 0;
+  spans.forEach(function(s){
+    if (s.start < pos || s.start >= text.length) return;
+    out += esc(text.slice(pos, s.start));
+    var cls = (lang === "zh" && !s.label) ? "hi2" : "hi";
+    out += "<span class='" + cls + "'>" + esc(text.slice(s.start, Math.min(s.end, text.length))) + "</span>";
+    pos = Math.min(s.end, text.length);
+  });
+  out += esc(text.slice(pos));
+  return out;
+}
+
+function run(){
+  var raw = document.getElementById("inp").value;
+  if (!raw.trim()) return;
+  var q = parseQuest(raw);
+  var res = analyzeQuest(q);
+
+  // 信息图
+  var mh = "<table><thead><tr><th>信息</th><th>类型</th><th>首现</th><th>出现次数</th><th>属性</th></tr></thead><tbody>";
+  if (!res.map.length) mh += "<tr><td colspan='5' class='muted'>事实表和台词里都没有可识别的实体</td></tr>";
+  res.map.forEach(function(m){
+    mh += "<tr><td><b>" + esc(m.value) + "</b></td><td>" + esc(m.type) + "</td><td>第 " + (m.first+1) + " 行</td><td>" + (m.count ? m.count + " 次" : "—") + "</td><td>" +
+          (m.secret ? "<span class='tag crit'>秘密</span>" : "<span class='tag ok'>公开</span>") + "</td></tr>";
+  });
+  mh += "</tbody></table>";
+  document.getElementById("map").innerHTML = mh;
+
+  // 逐行
+  var lh = "<table><thead><tr><th>行</th><th>角色</th><th>台词（金色=建议重音）</th><th>为什么</th><th>建议</th></tr></thead><tbody>";
+  res.rows.forEach(function(r){
+    lh += "<tr><td class='id'>" + (r.line.id ? esc(r.line.id) : "第" + (r.li+1) + "行") + "</td>" +
+          "<td class='who'>" + esc(r.who || "—") + "</td>" +
+          "<td>" + renderText(r.line.text, r.focus, r.lang) + "</td>" +
+          "<td class='muted'>" + esc(r.reason) + "</td>" +
+          "<td>" + (r.advice.indexOf("⚠") === 0 ? "<span class='tag crit'>风险</span>" : "") + esc(r.advice) + "</td></tr>";
+  });
+  lh += "</tbody></table>";
+  document.getElementById("lines").innerHTML = lh;
+
+  // 风险
+  var wh = "";
+  res.warns.forEach(function(w){ wh += "<div class='note " + (w.lv === "major" ? "major" : "crit") + "'>" + esc(w.text) + "</div>"; });
+  var secrets = res.q.facts.filter(function(f){ return f.secret; });
+  if (secrets.length && !res.warns.length){
+    wh += "<div class='note major'>有 " + secrets.length + " 条秘密信息，但台词里没出现——可能在别的任务里揭晓。</div>";
+  }
+  if (!wh) wh = "<div class='note info'>没有发现剧透风险。注意：工具只查「事实表里的秘密值是否提前出现」，查不了「这句是否暗示太明显」这类判断。</div>";
+  document.getElementById("warn").innerHTML = wh;
+
+  window.__res = res;
+}
+
+document.getElementById("run").onclick = run;
+document.getElementById("inp").addEventListener("keydown", function(e){
+  if ((e.ctrlKey||e.metaKey) && e.key === "Enter"){ e.preventDefault(); run(); }
+});
+
+var SAMPLE = [
+"# 事实",
+"凶手 = 管家 / the butler",
+"凶器 = 黄铜烛台 [秘密]",
+"时间 = 九点",
+"地点 = 书房",
+"",
+"# 角色",
+"管家 = 说谎",
+"女仆 = 目击",
+"侦探 = 主角",
+"",
+"# 台词",
+"管家: 九点的时候，我一个人在书房。",
+"侦探: 九点？你确定是九点吗？",
+"女仆: 我听见书房有响声……大概十点。",
+"侦探: 十点。可管家说他九点就在书房了。",
+"管家: 我年纪大了，记性不好。",
+"侦探: 那这个黄铜烛台上的血迹，也是记错了？"
+].join("\n");
+
+document.getElementById("sample").onclick = function(){
+  document.getElementById("inp").value = SAMPLE;
+  run();
+};
+
+document.getElementById("brief").onclick = function(){
+  var r = window.__res;
+  if (!r){ return; }
+  var out = "任务重音简报\n\n## 信息图\n";
+  r.map.forEach(function(m){
+    out += "- " + m.value + "（" + m.type + (m.secret ? "，秘密" : "") + "）：首现第 " + (m.first+1) + " 行，共 " + (m.count || "—") + " 次\n";
+  });
+  out += "\n## 逐行\n";
+  r.rows.forEach(function(r2){
+    var plain = r2.line.text;
+    r2.focus.slice().sort(function(a,b){ return b.start - a.start; }).forEach(function(f){
+      if (f.start < 0 || f.end > plain.length) return;
+      plain = plain.slice(0, f.start) + "**" + plain.slice(f.start, f.end) + "**" + plain.slice(f.end);
+    });
+    out += "- " + (r2.line.id || "第" + (r2.li+1) + "行") + " " + (r2.who ? r2.who + "：" : "") + plain + "\n  理由：" + r2.reason + "\n  建议：" + r2.advice + "\n";
+  });
+  function done(ok){
+    document.getElementById("msg").textContent = ok ? "已复制" : "复制失败，请手动全选复制";
+    setTimeout(function(){ document.getElementById("msg").textContent = ""; }, 1800);
+  }
+  function fallback(){
+    try{
+      var ta = document.createElement("textarea");
+      ta.value = out;
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      done(ok);
+    }catch(e){ done(false); }
+  }
+  try{
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(out).then(function(){ done(true); }, fallback);
+    } else { fallback(); }
+  }catch(e){ fallback(); }
+};
+
+document.getElementById("inp").value = SAMPLE;
+run();
+})();
+</script>
+</body>
+</html>
